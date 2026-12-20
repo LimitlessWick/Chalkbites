@@ -161,6 +161,20 @@ fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, startMode: String? = null
             },
         )
     }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val spoken = res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) {
+            vm.description = if (vm.description.isBlank()) spoken.take(500) else "${vm.description.trim()} $spoken".take(500)
+        }
+    }
+    fun startVoiceInput() {
+        val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Describe your meal")
+        }
+        runCatching { voiceLauncher.launch(intent) }
+            .onFailure { vm.message = "Voice input isn't available on this device." }
+    }
     fun pickPhotos() = gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     fun takePhoto() {
         val dir = File(ctx.cacheDir, "camera").apply { mkdirs() }
@@ -331,6 +345,10 @@ fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, startMode: String? = null
                             val n = vm.photos.size
                             Text(if (n == 0) "No photo" else "$n photo${if (n > 1) "s" else ""} attached", color = p.chipInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
+                        Spacer(Modifier.width(8.dp))
+                        Pill(onClick = { startVoiceInput() }) {
+                            Text("Speak", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
+                        }
                         Spacer(Modifier.weight(1f))
                         PrimaryButton(if (vm.estimate is EstimateState.Ready) "Re-estimate" else "Upload", enabled = vm.canEstimate) {
                             vm.runEstimate()
@@ -489,7 +507,20 @@ private fun EstimateCard(vm: MacroViewModel, state: EstimateState.Ready, onScan:
             TotalTile("Fat", "${t.fat.roundToInt()} g", FatColor, Modifier.weight(1f))
         }
 
-        Text("Items", fontWeight = FontWeight.SemiBold, color = p.ink, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+        var itemsExpanded by rememberSaveable(vm.editing?.id) { mutableStateOf(vm.editing != null) }
+        Row(
+            Modifier.fillMaxWidth().clickable { itemsExpanded = !itemsExpanded }.padding(top = 18.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "${vm.items.size} item${if (vm.items.size == 1) "" else "s"} · tap to ${if (itemsExpanded) "hide" else "check or edit"}",
+                fontWeight = FontWeight.SemiBold,
+                color = p.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Text(if (itemsExpanded) "Hide" else "Edit", fontSize = 13.sp, color = CarbsColor)
+        }
+        if (itemsExpanded) {
         vm.items.forEachIndexed { i, item ->
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -511,6 +542,7 @@ private fun EstimateCard(vm: MacroViewModel, state: EstimateState.Ready, onScan:
                 }
             }
             HorizontalDivider(color = p.line)
+        }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Text(

@@ -452,14 +452,74 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                 }
             }
             }
-            if (isWide()) {
-                // Unfolded: goals and routine on the left, connections and data on the right.
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { goalsCard(); trainingCard(); burnedCard(); remindersCard(); chipsCard() }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { apiCard(); healthCard(); drawingsCard(); backupCard(); updatesCard() }
+            var selectedSection by rememberSaveable { mutableStateOf<String?>(null) }
+            val activeGymDays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                .filterIndexed { i, _ -> schedule.getOrNull(i) == '1' }
+                .joinToString(", ")
+                .ifBlank { "None" }
+            val activeReminders = reminders.filter { it.on }.joinToString(", ") { reminderLabel(it.type) }.ifBlank { "Off" }
+            val menuItems = listOf(
+                Triple("gemini", "Gemini AI", if (key.isBlank()) "Tap to add API key" else "$model · ${vm.geminiStatus ?: "Ready"}"),
+                Triple("goals", "Goals", "Rest ${kcal} · Training ${tKcal} kcal"),
+                Triple("gym", "Gym days", "$activeGymDays${if (detect) " · workouts count too" else ""}"),
+                Triple("reminders", "Reminders", activeReminders),
+                Triple("health", "Health Connect", if (health == HealthState.Connected) "Connected" else "Not connected"),
+                Triple("more", "Backup & more", "${if (s.lastBackupDate.isNotBlank()) "Backup ${s.lastBackupDate}" else "No backup yet"} · chips · v$currentVer"),
+            )
+            val menuList: @Composable () -> Unit = {
+                SoftCard(padding = 6.dp) {
+                    Column {
+                        menuItems.forEachIndexed { idx, (id, title, sub) ->
+                            val isSel = isWide() && (selectedSection ?: "gemini") == id
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable { selectedSection = id }
+                                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (isSel) CarbsColor else p.ink)
+                                    Text(sub, fontSize = 13.sp, color = p.mute, maxLines = 1)
+                                }
+                                Text("›", fontSize = 22.sp, color = p.mute)
+                            }
+                            if (idx < menuItems.lastIndex) {
+                                androidx.compose.material3.HorizontalDivider(color = p.line.copy(alpha = 0.4f))
+                            }
+                        }
+                    }
                 }
+            }
+            val detailContent: @Composable (String) -> Unit = { section ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when (section) {
+                        "gemini" -> { apiCard(); drawingsCard() }
+                        "goals" -> goalsCard()
+                        "gym" -> { trainingCard(); burnedCard() }
+                        "reminders" -> remindersCard()
+                        "health" -> healthCard()
+                        else -> { chipsCard(); backupCard(); updatesCard() }
+                    }
+                }
+            }
+
+            if (isWide()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(0.42f)) { menuList() }
+                    Column(Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        detailContent(selectedSection ?: "gemini")
+                    }
+                }
+            } else if (selectedSection == null) {
+                menuList()
             } else {
-                apiCard(); goalsCard(); remindersCard(); trainingCard(); burnedCard(); chipsCard(); healthCard(); drawingsCard(); backupCard(); updatesCard()
+                Text(
+                    "‹ Back to Me",
+                    fontSize = 15.sp,
+                    color = p.mute,
+                    modifier = Modifier.clickable { selectedSection = null }.padding(vertical = 4.dp),
+                )
+                detailContent(selectedSection!!)
             }
 
             if (calculator) {
@@ -477,6 +537,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                 }
             }
 
+            if (isWide() || selectedSection != null) {
             Row {
                 Spacer(Modifier.weight(1f))
                 PrimaryButton("Save") {
@@ -496,8 +557,9 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                             contextTags = parsedTags,
                         )
                     )
-                    onBack()
+                    selectedSection = null
                 }
+            }
             }
         }
     }

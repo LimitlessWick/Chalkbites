@@ -56,6 +56,16 @@
 - **Direct Chalked ↔ Chalkbites schedule sync receiver:** added `DayPlanSyncReceiver` listening for `app.macrolog.SET_DAY_PLAN` broadcasts (`date`, `training`, `clear`) to adjust planned training/rest days ahead of time.
 - Bumped `versionCode = 6`, `versionName = "1.0.5"`.
 
+## v1.0.6: Voice logging, meal search, compact Me menu, auto-estimate & shareable summary
+- **Voice logging:** added **Speak** button in `LogMealScreen.kt` using Android's `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` (zero extra permissions).
+- **Meal search & history:** added `MealDao.search()` and live search bar in **Quick add** (`HomeScreen.kt`) to find and re-log any past meal.
+- **Review polish:** auto-runs Gemini estimate right after adding a photo on new meals (when an API key is set) and made the **Items** editor collapsible (collapsed by default on new estimates).
+- **Compact Me menu:** refactored `SettingsScreen.kt` into the 6-row summary list (**Gemini AI**, **Goals**, **Gym days**, **Reminders**, **Health Connect**, **Backup & more**) with focused sub-screens on phone and two-pane layout when unfolded.
+- **Shareable weekly chalkboard summary card:** added `ui/ShareSummary.kt` and **Share** button in **Trends** to generate and share a `1080×1080` chalkboard PNG.
+- **Chalked sender helper:** documented ready-to-drop `ChalkbitesSync.kt` broadcast sender and ADB test commands in `docs/CHALKED_SYNC.md`.
+- Bumped `versionCode = 7`, `versionName = "1.0.6"`.
+
+
 
 
 

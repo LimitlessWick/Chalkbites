@@ -93,8 +93,23 @@ fun TrendsScreen(vm: MacroViewModel, onBack: () -> Unit, onOpenDay: (LocalDate) 
                 .wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 1100.dp).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (range == 7) "This week" else "This month", fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink, modifier = Modifier.weight(1f))
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (range == 7) "This week" else "This month", fontSize = 28.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink, modifier = Modifier.weight(1f))
+                Pill(onClick = {
+                    shareWeeklySummary(
+                        context = ctx,
+                        title = if (range == 7) "This Week" else "This Month",
+                        avgKcal = avgKcal.roundToInt(),
+                        onTarget = "$onTarget/${logged.size}",
+                        streakDays = streak,
+                        avgProtein = avg { byDate[it]!!.protein.toDouble() }.roundToInt(),
+                        avgCarbs = avg { byDate[it]!!.carbs.toDouble() }.roundToInt(),
+                        avgFat = avg { byDate[it]!!.fat.toDouble() }.roundToInt(),
+                        trainingDays = trainingCount,
+                        totalDays = range,
+                    )
+                }) { Text("Share", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.ink) }
                 Segmented(listOf(7, 30), range, { if (it == 7) "Week" else "Month" }) { vm.trendDays.value = it }
             }
 

@@ -79,6 +79,9 @@ interface MealDao {
     @Query("SELECT * FROM meals WHERE date = :date ORDER BY time, createdAt")
     suspend fun forDateOnce(date: String): List<Meal>
 
+    @Query("SELECT * FROM meals WHERE name LIKE '%' || :q || '%' OR description LIKE '%' || :q || '%' ORDER BY createdAt DESC LIMIT 40")
+    suspend fun search(q: String): List<Meal>
+
     @Query("SELECT * FROM meals")
     suspend fun all(): List<Meal>
 

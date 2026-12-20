@@ -448,28 +448,59 @@ private fun QuickAddSheet(vm: MacroViewModel, onPick: (QuickItem) -> Unit) {
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val recents by vm.recents.collectAsStateWithLifecycle()
     val day by vm.day.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<QuickItem>>(emptyList()) }
+    LaunchedEffect(query) {
+        searchResults = if (query.isBlank()) emptyList() else vm.searchMeals(query)
+    }
     LazyColumn(Modifier.navigationBarsPadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
             Text("Quick add", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = p.ink)
             Text("Tap to log it ${if (day == LocalDate.now()) "now" else "on ${dayName(day)}"}.", color = p.mute)
             Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it.take(60) },
+                label = { Text("Search meal history") },
+                placeholder = { Text("e.g. chicken bowl, ramen") },
+                singleLine = true,
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear search", tint = p.mute) }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
         }
-        item { SheetHeading("Favorites") }
-        if (favorites.isEmpty()) {
-            item { Text("Tap the star when you log a meal to save it here.", color = p.mute, modifier = Modifier.padding(vertical = 6.dp)) }
-        } else {
-            items(favorites, key = { "f${it.id}" }) { f ->
-                val q = QuickItem(f.name, f.type, f.itemsJson, f.kcal, f.protein, f.carbs, f.fat, f.artPath, favorite = f)
-                QuickRow(q, subtitle = f.type, onClick = { onPick(q) }, onDelete = { vm.deleteFavorite(f) })
+        if (query.isNotBlank()) {
+            item { SheetHeading("Search results (${searchResults.size})") }
+            if (searchResults.isEmpty()) {
+                item { Text("No past meals match \"$query\".", color = p.mute, modifier = Modifier.padding(vertical = 8.dp)) }
+            } else {
+                items(searchResults, key = { "s${it.name}${it.lastDate}" }) { q ->
+                    val last = q.lastDate?.let { runCatching { dayName(LocalDate.parse(it)) }.getOrNull() }
+                    QuickRow(q, subtitle = listOfNotNull(q.type, last).joinToString(" · "), onClick = { onPick(q) }, onDelete = null)
+                }
             }
-        }
-        item { Spacer(Modifier.height(6.dp)); SheetHeading("Recent") }
-        if (recents.isEmpty()) {
-            item { Text("Meals from the last two weeks show up here.", color = p.mute, modifier = Modifier.padding(vertical = 6.dp)) }
         } else {
-            items(recents, key = { "r${it.name}" }) { q ->
-                val last = q.lastDate?.let { runCatching { dayName(LocalDate.parse(it)) }.getOrNull() }
-                QuickRow(q, subtitle = listOfNotNull(q.type, last).joinToString(" · "), onClick = { onPick(q) }, onDelete = null)
+            item { SheetHeading("Favorites") }
+            if (favorites.isEmpty()) {
+                item { Text("Tap the star when you log a meal to save it here.", color = p.mute, modifier = Modifier.padding(vertical = 6.dp)) }
+            } else {
+                items(favorites, key = { "f${it.id}" }) { f ->
+                    val q = QuickItem(f.name, f.type, f.itemsJson, f.kcal, f.protein, f.carbs, f.fat, f.artPath, favorite = f)
+                    QuickRow(q, subtitle = f.type, onClick = { onPick(q) }, onDelete = { vm.deleteFavorite(f) })
+                }
+            }
+            item { Spacer(Modifier.height(6.dp)); SheetHeading("Recent") }
+            if (recents.isEmpty()) {
+                item { Text("Meals from the last two weeks show up here.", color = p.mute, modifier = Modifier.padding(vertical = 6.dp)) }
+            } else {
+                items(recents, key = { "r${it.name}" }) { q ->
+                    val last = q.lastDate?.let { runCatching { dayName(LocalDate.parse(it)) }.getOrNull() }
+                    QuickRow(q, subtitle = listOfNotNull(q.type, last).joinToString(" · "), onClick = { onPick(q) }, onDelete = null)
+                }
             }
         }
         item { Spacer(Modifier.height(24.dp)) }

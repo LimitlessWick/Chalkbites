@@ -491,10 +491,14 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun addPhotos(uris: List<Uri>) {
         viewModelScope.launch {
+            var added = false
             for (uri in uris.take((4 - photos.size).coerceAtLeast(0))) {
                 runCatching { withContext(Dispatchers.IO) { Photos.import(app, uri) } }
-                    .onSuccess { sessionFiles.add(it); photos.add(it); selectedPhoto = photos.lastIndex; illustrate(it) }
+                    .onSuccess { sessionFiles.add(it); photos.add(it); selectedPhoto = photos.lastIndex; illustrate(it); added = true }
                     .onFailure { message = "Couldn't read that photo." }
+            }
+            if (added && editing == null && estimate == EstimateState.Idle && settings.value.apiKey.isNotBlank()) {
+                runEstimate()
             }
         }
     }
@@ -827,6 +831,18 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
         pushToHealth(listOf(copy.copy(id = id)))
         refreshWidget()
         message = "Copied ${meal.name} to today"
+    }
+
+    suspend fun searchMeals(query: String): List<QuickItem> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        return dao.search(q).distinctBy { it.name.lowercase() }.take(20).map { m ->
+            QuickItem(
+                name = m.name, type = m.type, itemsJson = m.itemsJson,
+                kcal = m.kcal, protein = m.protein, carbs = m.carbs, fat = m.fat,
+                artPath = m.artPath ?: m.photoPath, lastDate = m.date,
+            )
+        }
     }
 
     private fun refreshWidget() {
