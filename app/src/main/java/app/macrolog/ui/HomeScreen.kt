@@ -272,7 +272,7 @@ fun HomeScreen(
                                 vm.geminiStatus ?: if (vm.settings.value.apiKey.isBlank()) "Add key in Me" else "Ready",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (vm.geminiStatus == "Connected") Color(0xFF8BC497) else CarbsColor,
+                                color = if (vm.geminiTestOk == true) Color(0xFF8BC497) else if (vm.geminiTestOk == false) FatColor else CarbsColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

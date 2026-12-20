@@ -100,9 +100,10 @@ class GeminiClient {
         val reply = call(
             apiKey = apiKey,
             model = model,
-            maxTokens = 32,
+            maxTokens = 256,
             parts = parts(emptyList(), "Reply with only the word OK."),
             jsonMode = false,
+            disableThinking = true,
         )
         return reply.trim().ifBlank { "Connected" }
     }
@@ -233,8 +234,9 @@ class GeminiClient {
         maxTokens: Int,
         parts: JsonArray,
         jsonMode: Boolean,
+        disableThinking: Boolean = false,
     ): String = withContext(Dispatchers.IO) {
-        val cleanKey = apiKey.trim()
+        val cleanKey = apiKey.trim().trim('"', '\'').replace(Regex("\\s+"), "")
         val cleanModel = model.trim().ifBlank { app.macrolog.data.DEFAULT_MODEL }
         if (cleanKey.isBlank()) throw GeminiException("Add your Gemini API key in Me › Gemini AI.")
 
@@ -248,12 +250,18 @@ class GeminiClient {
             putJsonObject("generationConfig") {
                 put("maxOutputTokens", maxTokens)
                 if (jsonMode) put("responseMimeType", "application/json")
+                if (disableThinking && cleanModel.contains("2.5-flash")) {
+                    putJsonObject("thinkingConfig") {
+                        put("thinkingBudget", 0)
+                    }
+                }
             }
         }
-        val encodedKey = URLEncoder.encode(cleanKey, "UTF-8")
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$encodedKey"
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent"
         val request = Request.Builder()
             .url(url)
+            .header("x-goog-api-key", cleanKey)
+            .header("Content-Type", "application/json")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
@@ -266,11 +274,11 @@ class GeminiClient {
                 }.getOrNull()
                 throw GeminiException(
                     when (response.code) {
-                        400 -> apiMessage ?: "Invalid Gemini request. Check your API key and model."
-                        401, 403 -> "Your Gemini API key was rejected. Check it in Me › Gemini AI."
-                        404 -> "Gemini model '$cleanModel' not found. Try gemini-2.5-flash."
-                        429 -> "Gemini rate limit reached. Try again in a moment."
-                        503 -> "Gemini is busy right now. Try again shortly."
+                        400 -> apiMessage ?: "Invalid Gemini request (400). Check your API key and model."
+                        401, 403 -> "Key rejected (${response.code}): ${apiMessage ?: "Check your Gemini API key in Me › Gemini AI."}"
+                        404 -> "Model '$cleanModel' not found (404). Try gemini-2.5-flash."
+                        429 -> "Rate limit reached (429). Try again in a moment."
+                        503 -> "Gemini is busy (503). Try again shortly."
                         else -> "Gemini error ${response.code}: ${apiMessage ?: "unknown"}"
                     }
                 )

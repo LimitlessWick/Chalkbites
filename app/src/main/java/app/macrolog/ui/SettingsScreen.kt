@@ -316,17 +316,22 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                         Text(
                             status,
                             fontSize = 13.sp,
-                            color = if (status == "Connected") Color(0xFF8BC497) else CarbsColor,
+                            color = when (vm.geminiTestOk) {
+                                true -> Color(0xFF8BC497)
+                                false -> FatColor
+                                null -> CarbsColor
+                            },
+                            maxLines = 2,
                         )
                     }
                 }
                 Text(
-                    "Create a key at aistudio.google.com/apikey. It's kept in this app's private storage and only sent to Google's Gemini API for food photos, barcodes/labels, suggestions, and weekly check-ins.",
+                    "Create a key at aistudio.google.com/apikey. Both new AQ. keys and restricted AIza keys are supported and sent via the x-goog-api-key header.",
                     fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
                 )
                 OutlinedTextField(
                     value = key, onValueChange = { key = it.trim() }, label = { Text("Gemini API key") }, singleLine = true,
-                    placeholder = { Text("AIzaSy...") },
+                    placeholder = { Text("AQ.… or AIza…") },
                     visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
@@ -350,8 +355,15 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                GhostButton(if (vm.geminiTesting) "Testing connection..." else "Test Gemini connection") {
-                    if (!vm.geminiTesting) vm.testGemini(key, model)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton(if (vm.geminiTesting) "Testing..." else "Test & save") {
+                        if (!vm.geminiTesting) vm.testGemini(key, model)
+                    }
+                    GhostButton("Save key") {
+                        vm.saveSettings(s.copy(apiKey = key.trim(), model = model.trim().ifBlank { DEFAULT_MODEL }))
+                        vm.geminiTestOk = true
+                        vm.geminiStatus = "Saved"
+                    }
                 }
             }
             }

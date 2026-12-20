@@ -148,23 +148,32 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
     private val gemini = GeminiClient()
     var geminiTesting by mutableStateOf(false)
     var geminiStatus by mutableStateOf<String?>(null)
+    var geminiTestOk by mutableStateOf<Boolean?>(null)
 
     fun testGemini(apiKey: String, model: String) {
-        val cleanKey = apiKey.trim()
+        val cleanKey = apiKey.trim().trim('"', '\'').replace(Regex("\\s+"), "")
+        val cleanModel = model.trim().ifBlank { AppSettings().model }
         if (cleanKey.isBlank()) {
+            geminiTestOk = false
             geminiStatus = "Enter your Gemini API key first."
             return
         }
         geminiTesting = true
+        geminiTestOk = null
         geminiStatus = "Testing…"
         viewModelScope.launch {
-            geminiStatus = try {
-                gemini.testConnection(cleanKey, model.trim().ifBlank { AppSettings().model })
-                "Connected"
+            try {
+                gemini.testConnection(cleanKey, cleanModel)
+                // Save immediately so leaving the screen never loses a working key.
+                settingsRepo.save(settings.value.copy(apiKey = cleanKey, model = cleanModel))
+                geminiTestOk = true
+                geminiStatus = "Connected & saved"
             } catch (e: GeminiException) {
-                e.message ?: "Connection failed."
+                geminiTestOk = false
+                geminiStatus = e.message ?: "Connection failed."
             } catch (e: Exception) {
-                "Couldn't reach Gemini. Check your connection."
+                geminiTestOk = false
+                geminiStatus = "Couldn't reach Gemini: ${e.message ?: "check connection"}"
             }
             geminiTesting = false
         }

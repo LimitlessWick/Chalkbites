@@ -27,5 +27,11 @@
 - Added **App updates** card in **Me** to check `LimitlessWick/Chalkbites` Releases, download newer signed APKs, and launch Android's in-place installer.
 - Bumped `versionName` to `1.0.0` and published signed `Chalkbites-v1.0.0.apk` as GitHub Release `v1.0.0`.
 
+## v1.0.1: Gemini API key fix
+- `GeminiClient.kt`: switched API key transmission to the standard `x-goog-api-key` HTTP header (supports both new `AQ.` auth keys and restricted `AIza` keys), sanitized whitespace/quotes from pasted keys, bumped `testConnection()` `maxOutputTokens` from `32` to `256`, and set `thinkingBudget = 0` on `2.5-flash` connection tests so thinking models never return empty replies.
+- `MacroViewModel.kt` / `SettingsScreen.kt`: **Test & save** now immediately saves working keys/models to DataStore, added a dedicated **Save key** button inside the **Gemini AI** card, updated the placeholder to `AQ.… or AIza…`, and color-coded status feedback (green/red/yellow).
+- Bumped `versionCode = 2`, `versionName = "1.0.1"`.
+
+
 
 
