@@ -198,8 +198,8 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                             val t = runCatching { LocalTime.parse(r.time) }.getOrDefault(LocalTime.NOON)
                             TimePickerDialog(ctx, { _, h, m ->
                                 reminders = reminders.map { if (it.type == r.type) it.copy(time = "%02d:%02d".format(h, m)) else it }
-                            }, t.hour, t.minute, DateFormat.is24HourFormat(ctx)).show()
-                        }) { Text(r.time, color = p.ink, fontSize = 17.sp) }
+                            }, t.hour, t.minute, false).show()
+                        }) { Text(formatTime12h(r.time), color = p.ink, fontSize = 17.sp) }
                         Spacer(Modifier.width(12.dp))
                         Switch(
                             checked = r.on, onCheckedChange = { toggleReminder(r, it) },

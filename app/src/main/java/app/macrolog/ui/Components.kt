@@ -220,3 +220,11 @@ fun NumberBox(label: String, value: String, modifier: Modifier = Modifier, onCha
         )
     }
 }
+
+private val TIME_12H: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)
+
+/** Formats a stored HH:mm string as 12-hour time (e.g. "2:00 PM"). */
+fun formatTime12h(hhmm: String): String =
+    runCatching { java.time.LocalTime.parse(hhmm).format(TIME_12H) }.getOrDefault(hhmm)
+

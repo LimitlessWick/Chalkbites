@@ -563,7 +563,7 @@ private fun MealRow(meal: Meal, onOpen: () -> Unit, @Suppress("UNUSED_PARAMETER"
             Thumb(meal.artPath ?: meal.photoPath, meal.name, 64, isArt = meal.artPath != null)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("${meal.type} · ${meal.time}", fontSize = 13.sp, color = p.mute)
+                Text("${meal.type} · ${formatTime12h(meal.time)}", fontSize = 13.sp, color = p.mute)
                 Text(meal.name, fontSize = 18.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     MacroTag(ProteinColor, "${meal.protein}g P")

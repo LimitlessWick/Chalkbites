@@ -42,6 +42,12 @@
 - Added quiet auto-check on launch in `MainActivity.kt` with a dismissible **Update / Later** banner that downloads and launches the in-place installer.
 - Bumped `versionCode = 4`, `versionName = "1.0.3"`.
 
+## v1.0.4: 12-hour AM/PM time everywhere
+- Added shared `formatTime12h()` helper in `ui/Components.kt`.
+- Updated `HomeScreen.kt`, `LogMealScreen.kt`, `SettingsScreen.kt`, and `OnboardingScreen.kt` to display 12-hour AM/PM time (`h:mm a`) and open `TimePickerDialog` in 12-hour mode (internal storage remains `HH:mm` so existing meals, backups, reminders, and Health Connect records stay intact).
+- Bumped `versionCode = 5`, `versionName = "1.0.4"`.
+
+
 
 
 

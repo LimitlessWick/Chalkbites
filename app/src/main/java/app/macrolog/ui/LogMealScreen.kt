@@ -96,7 +96,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-private val TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -270,7 +270,7 @@ fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, onClose: () -> Unit) {
                     }
                     Pill(onClick = {
                         val t = vm.mealTime
-                        TimePickerDialog(ctx, { _, h, m -> vm.mealTime = LocalTime.of(h, m) }, t.hour, t.minute, DateFormat.is24HourFormat(ctx)).show()
+                        TimePickerDialog(ctx, { _, h, m -> vm.mealTime = LocalTime.of(h, m) }, t.hour, t.minute, false).show()
                     }) {
                         Icon(Icons.Outlined.AccessTime, null, tint = p.ink, modifier = Modifier.size(15.dp))
                         Text(vm.mealTime.format(TIME_FMT), fontWeight = FontWeight.SemiBold, color = p.ink)
