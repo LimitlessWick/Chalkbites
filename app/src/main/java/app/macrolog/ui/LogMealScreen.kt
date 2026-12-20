@@ -82,7 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
-import app.macrolog.CONTEXT_TAGS
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.macrolog.EstimateState
 import app.macrolog.MEAL_TYPES
 import app.macrolog.MacroViewModel
@@ -100,12 +100,13 @@ private val TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, onClose: () -> Unit) {
+fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, startMode: String? = null, onClose: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val snack = remember { SnackbarHostState() }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val s by vm.settings.collectAsStateWithLifecycle()
 
     LaunchedEffect(vm.message) {
         val m = vm.message
@@ -169,10 +170,28 @@ fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, onClose: () -> Unit) {
         camera.launch(uri)
     }
 
+    var startHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startMode) {
+        if (!startHandled && startMode != null) {
+            startHandled = true
+            when (startMode) {
+                "camera" -> takePhoto()
+                "scan" -> scanBarcode()
+            }
+        }
+    }
+
     val topBar: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Tag(if (vm.editing != null) "Edit meal" else "Meal $mealNumber")
                 Spacer(Modifier.weight(1f))
+                vm.editing?.let { existing ->
+                    GhostButton("Copy to today") {
+                        vm.duplicateToToday(existing)
+                        onClose()
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
                 IconButton(onClick = { vm.saveFavorite = !vm.saveFavorite }) {
                     Icon(
                         if (vm.saveFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
@@ -300,7 +319,7 @@ fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, onClose: () -> Unit) {
                     }
                     Text("QUICK CONTEXT", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.mute)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CONTEXT_TAGS.forEach { tag -> ContextChip(tag, tag in vm.contextTags) { vm.toggleTag(tag) } }
+                        s.contextTags.forEach { tag -> ContextChip(tag, tag in vm.contextTags) { vm.toggleTag(tag) } }
                     }
                     HorizontalDivider(color = p.line)
                     Row(verticalAlignment = Alignment.CenterVertically) {

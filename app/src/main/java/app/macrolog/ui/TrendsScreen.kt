@@ -106,6 +106,26 @@ fun TrendsScreen(vm: MacroViewModel, onBack: () -> Unit, onOpenDay: (LocalDate) 
 
             CheckInCard(vm)
 
+            val todayPlan by vm.plan.collectAsStateWithLifecycle()
+            SoftCard {
+                val why = when (todayPlan.source) {
+                    app.macrolog.data.TrainingSource.Manual -> if (todayPlan.training) "Training goals · set by you" else "Rest goals · set by you"
+                    app.macrolog.data.TrainingSource.Workout -> "Training goals · workout found in Health Connect"
+                    app.macrolog.data.TrainingSource.Schedule -> if (todayPlan.training) "Training goals · from your schedule" else "Rest-day goals"
+                }
+                Text("Today's targets", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.ink)
+                Text(why, fontSize = 14.sp, color = p.mute)
+                todayPlan.burned?.let { burned ->
+                    Text(
+                        "Active calories burned: ${burned.roundToInt()} kcal" +
+                            if (todayPlan.bonusKcal > 0) " · +${todayPlan.bonusKcal} added to goal" else "",
+                        fontSize = 14.sp,
+                        color = CarbsColor,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+
             val calories: @Composable () -> Unit = {
             SoftCard {
                 Text("Calories", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = p.ink)

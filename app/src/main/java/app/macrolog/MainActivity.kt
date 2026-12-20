@@ -115,6 +115,7 @@ private val TabBarLine = Color(0x4DF2EFE6)
 private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Today) }
     var logOpen by rememberSaveable { mutableStateOf(false) }
+    var logStartMode by rememberSaveable { mutableStateOf<String?>(null) }
     val meals by vm.meals.collectAsStateWithLifecycle()
     val loaded by vm.loadedSettings.collectAsStateWithLifecycle()
     var setupDone by rememberSaveable { mutableStateOf(false) }
@@ -126,7 +127,9 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
 
     LaunchedEffect(openTarget.value) {
         when (openTarget.value) {
-            "log" -> { vm.startNewMeal(); logOpen = true }
+            "log" -> { vm.startNewMeal(); logStartMode = null; logOpen = true }
+            "camera" -> { vm.startNewMeal(); logStartMode = "camera"; logOpen = true }
+            "scan" -> { vm.startNewMeal(); logStartMode = "scan"; logOpen = true }
             "checkin" -> { logOpen = false; tab = AppTab.Trends }
         }
         openTarget.value = null
@@ -154,6 +157,7 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
     BackHandler(enabled = logOpen || tab != AppTab.Today) {
         if (logOpen) {
             vm.discardMeal()
+            logStartMode = null
             logOpen = false
         } else {
             tab = AppTab.Today
@@ -165,7 +169,8 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
             LogMealScreen(
                 vm,
                 mealNumber = meals.count { it.date == vm.mealDate.toString() } + 1,
-                onClose = { logOpen = false },
+                startMode = logStartMode,
+                onClose = { logStartMode = null; logOpen = false },
             )
         } else {
             val wide = isWide()
@@ -234,8 +239,9 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                         when (tab) {
                             AppTab.Today -> HomeScreen(
                                 vm,
-                                onLogMeal = { vm.startNewMeal(); logOpen = true },
-                                onEditMeal = { vm.startEdit(it); logOpen = true },
+                                onLogMeal = { vm.startNewMeal(); logStartMode = null; logOpen = true },
+                                onLogMode = { mode -> vm.startNewMeal(); logStartMode = mode; logOpen = true },
+                                onEditMeal = { vm.startEdit(it); logStartMode = null; logOpen = true },
                                 onTrends = { tab = AppTab.Trends },
                                 onSettings = { tab = AppTab.Me },
                             )

@@ -111,6 +111,7 @@ fun HomeScreen(
     onEditMeal: (Meal) -> Unit,
     onTrends: () -> Unit,
     onSettings: () -> Unit,
+    onLogMode: (String?) -> Unit = { onLogMeal() },
 ) {
     val p = LocalPalette.current
     val meals by vm.meals.collectAsStateWithLifecycle()
@@ -121,6 +122,7 @@ fun HomeScreen(
     val totals = meals.totals()
     var quickAdd by remember { mutableStateOf(false) }
     var suggestOpen by remember { mutableStateOf(false) }
+    var quickMacrosOpen by remember { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         vm.refreshDayHealth()
@@ -190,33 +192,6 @@ fun HomeScreen(
                         MacroBar("Protein", totals.protein, plan.goals.protein, ProteinColor)
                         MacroBar("Carbs", totals.carbs, plan.goals.carbs, CarbsColor)
                         MacroBar("Fat", totals.fat, plan.goals.fat, FatColor)
-                        val why = when (plan.source) {
-                            TrainingSource.Manual -> if (plan.training) "Training goals · set by you" else "Rest goals · set by you"
-                            TrainingSource.Workout -> "Training goals · workout found in Health Connect"
-                            TrainingSource.Schedule -> if (plan.training) "Training goals · from your schedule" else "Rest-day goals"
-                        }
-                        Text(why, color = p.mute, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
-                        Row(
-                            Modifier.fillMaxWidth().clip(CircleShape).border(1.5.dp, p.line, CircleShape)
-                                .clickable { suggestOpen = true }.padding(horizontal = 16.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(Icons.Outlined.AutoAwesome, null, tint = CarbsColor, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("What should I eat?", color = p.ink, fontSize = 18.sp)
-                        }
-                        plan.burned?.let { burned ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.LocalFireDepartment, null, tint = FatColor, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "Burned ${burned.roundToInt()} kcal" +
-                                        if (plan.bonusKcal > 0) " · +${plan.bonusKcal} added to your goal" else "",
-                                    color = p.mute, fontSize = 14.sp,
-                                )
-                            }
-                        }
                     }
                 }
         }
@@ -332,50 +307,116 @@ fun HomeScreen(
         ) {
             Column(
                 Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("Add a meal", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = p.ink)
                 Box(
                     Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(16.dp)).background(p.btn)
-                        .clickable { addSheetOpen = false; onLogMeal() }
+                        .clickable { addSheetOpen = false; onLogMode("camera") }
                         .padding(horizontal = 18.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Column {
-                        Text("Snap or log a meal", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.btnInk)
+                        Text("Snap a photo", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.btnInk)
                         Text("Gemini AI counts it and draws it in chalk", fontSize = 13.sp, color = p.btnInk.copy(alpha = 0.78f))
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     Box(
-                        Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, p.line, RoundedCornerShape(16.dp))
+                        Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, p.line, RoundedCornerShape(16.dp))
                             .clickable { addSheetOpen = false; quickAdd = true },
                         contentAlignment = Alignment.Center,
                     ) { Text("Favorites", fontWeight = FontWeight.SemiBold, color = p.ink) }
                     Box(
-                        Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, p.line, RoundedCornerShape(16.dp))
-                            .clickable { addSheetOpen = false; onLogMeal() },
+                        Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, p.line, RoundedCornerShape(16.dp))
+                            .clickable { addSheetOpen = false; onLogMode("scan") },
                         contentAlignment = Alignment.Center,
-                    ) { Text("Scan package", fontWeight = FontWeight.SemiBold, color = p.ink) }
+                    ) { Text("Scan barcode", fontWeight = FontWeight.SemiBold, color = p.ink) }
                     Box(
-                        Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, p.line, RoundedCornerShape(16.dp))
-                            .clickable { addSheetOpen = false; onLogMeal() },
+                        Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, p.line, RoundedCornerShape(16.dp))
+                            .clickable { addSheetOpen = false; onLogMode("describe") },
                         contentAlignment = Alignment.Center,
                     ) { Text("Describe it", fontWeight = FontWeight.SemiBold, color = p.ink) }
                 }
-                Text(
-                    "Powered by Gemini AI for barcodes, nutrition labels, and food photos.",
-                    fontSize = 13.sp, color = p.mute,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.soft)
+                            .clickable { addSheetOpen = false; quickMacrosOpen = true }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("+ Quick macros", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 14.sp) }
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.soft)
+                            .clickable { addSheetOpen = false; vm.copyYesterday() }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Copy yesterday", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 14.sp) }
+                }
                 Box(
                     Modifier.fillMaxWidth().clickable { addSheetOpen = false; suggestOpen = true }.padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("Not sure? What should I eat?", color = CarbsColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
             }
         }
+    }
+
+    if (quickMacrosOpen) {
+        var qName by remember { mutableStateOf("") }
+        var qKcal by remember { mutableStateOf("") }
+        var qP by remember { mutableStateOf("") }
+        var qC by remember { mutableStateOf("") }
+        var qF by remember { mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { quickMacrosOpen = false },
+            containerColor = p.card,
+            title = { Text("Quick macros", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, color = p.ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = qName, onValueChange = { qName = it.take(60) },
+                        label = { Text("Name (optional)") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = qKcal, onValueChange = { qKcal = it.filter(Char::isDigit).take(5) },
+                            label = { Text("kcal") }, singleLine = true, modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = qP, onValueChange = { qP = it.filter(Char::isDigit).take(4) },
+                            label = { Text("Protein") }, singleLine = true, modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = qC, onValueChange = { qC = it.filter(Char::isDigit).take(4) },
+                            label = { Text("Carbs") }, singleLine = true, modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = qF, onValueChange = { qF = it.filter(Char::isDigit).take(4) },
+                            label = { Text("Fat") }, singleLine = true, modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                PrimaryButton("Add") {
+                    val kcalVal = qKcal.toIntOrNull() ?: 0
+                    val pVal = qP.toIntOrNull() ?: 0
+                    val cVal = qC.toIntOrNull() ?: 0
+                    val fVal = qF.toIntOrNull() ?: 0
+                    val finalKcal = if (kcalVal > 0) kcalVal else (pVal * 4 + cVal * 4 + fVal * 9)
+                    if (finalKcal > 0) {
+                        vm.quickLogMacros(qName, app.macrolog.guessMealType(), finalKcal, pVal, cVal, fVal)
+                    }
+                    quickMacrosOpen = false
+                }
+            },
+            dismissButton = { GhostButton("Cancel") { quickMacrosOpen = false } },
+        )
     }
 
     if (suggestOpen) {

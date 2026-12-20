@@ -76,6 +76,9 @@ interface MealDao {
     @Query("SELECT * FROM meals WHERE date = :date ORDER BY time, createdAt")
     fun forDate(date: String): Flow<List<Meal>>
 
+    @Query("SELECT * FROM meals WHERE date = :date ORDER BY time, createdAt")
+    suspend fun forDateOnce(date: String): List<Meal>
+
     @Query("SELECT * FROM meals")
     suspend fun all(): List<Meal>
 

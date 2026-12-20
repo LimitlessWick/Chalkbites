@@ -16,6 +16,7 @@ import java.time.LocalDate
 
 const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
 val GEMINI_MODELS = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")
+val DEFAULT_CONTEXT_TAGS = listOf("Homemade", "No added sugar", "Olive oil", "Half portion", "Restaurant meal")
 
 data class Goals(val kcal: Int, val protein: Int, val carbs: Int, val fat: Int)
 
@@ -80,6 +81,7 @@ data class AppSettings(
     /** The last weekly check-in, as JSON, so it isn't paid for twice. */
     val checkinJson: String? = null,
     val lastBackupDate: String = "",
+    val contextTags: List<String> = DEFAULT_CONTEXT_TAGS,
 ) {
     val rest get() = Goals(kcal, protein, carbs, fat)
     val training get() = Goals(trainKcal, trainProtein, trainCarbs, trainFat)
@@ -115,6 +117,7 @@ class SettingsRepo(private val context: Context) {
         val onboarded = booleanPreferencesKey("onboarded")
         val checkin = stringPreferencesKey("checkin")
         val lastBackup = stringPreferencesKey("last_backup_date")
+        val contextTags = stringPreferencesKey("context_tags")
     }
 
     private fun encodeReminders(list: List<Reminder>) = list.joinToString(";") { "${it.type}=${if (it.on) 1 else 0}@${it.time}" }
@@ -165,6 +168,8 @@ class SettingsRepo(private val context: Context) {
             onboarded = p[K.onboarded] ?: !p[K.apiKey].isNullOrBlank(),
             checkinJson = p[K.checkin],
             lastBackupDate = p[K.lastBackup] ?: "",
+            contextTags = p[K.contextTags]?.split("||")?.map { it.trim() }?.filter { it.isNotEmpty() }
+                ?.takeIf { it.isNotEmpty() } ?: d.contextTags,
         )
     }
 
@@ -181,6 +186,7 @@ class SettingsRepo(private val context: Context) {
             it[K.unit] = s.weightUnit
             it[K.illustrate] = s.illustrate
             it[K.reminders] = encodeReminders(s.reminders)
+            it[K.contextTags] = s.contextTags.map { t -> t.trim() }.filter { t -> t.isNotEmpty() }.joinToString("||")
             s.profile?.let { pr -> it[K.profile] = Json.encodeToString(Profile.serializer(), pr) }
         }
     }

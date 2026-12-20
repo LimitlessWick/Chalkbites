@@ -47,6 +47,16 @@
 - Updated `HomeScreen.kt`, `LogMealScreen.kt`, `SettingsScreen.kt`, and `OnboardingScreen.kt` to display 12-hour AM/PM time (`h:mm a`) and open `TimePickerDialog` in 12-hour mode (internal storage remains `HH:mm` so existing meals, backups, reminders, and Health Connect records stay intact).
 - Bumped `versionCode = 5`, `versionName = "1.0.4"`.
 
+## v1.0.5: Direct shortcuts, Quick macros, Copy yesterday, custom chips & Chalked bridge
+- **Direct Add sheet actions & app shortcuts:** added `res/xml/shortcuts.xml` for home-screen **Snap meal** and **Scan barcode** shortcuts, and wired `LogMealScreen` `startMode` so Add sheet buttons launch camera, barcode scanner, or describe mode directly.
+- **Quick manual macros:** added **+ Quick macros** dialog in the Add sheet for 3-second kcal/protein/carbs/fat logging.
+- **Copy yesterday & Copy to today:** added `copyYesterday()` in the Add sheet and `Copy to today` button when editing an existing meal.
+- **Moved Today clutter to Trends:** moved goal reason & active calories burned card into **Trends**.
+- **Custom quick-context chips:** persisted `contextTags` in DataStore with an editable card (plus Reset) in **Me**.
+- **Direct Chalked ↔ Chalkbites schedule sync receiver:** added `DayPlanSyncReceiver` listening for `app.macrolog.SET_DAY_PLAN` broadcasts (`date`, `training`, `clear`) to adjust planned training/rest days ahead of time.
+- Bumped `versionCode = 6`, `versionName = "1.0.5"`.
+
+
 
 
 

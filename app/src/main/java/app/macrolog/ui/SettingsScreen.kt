@@ -102,6 +102,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
     var unit by rememberSaveable { mutableStateOf("lb") }
     var showKey by rememberSaveable { mutableStateOf(false) }
     var reminders by remember { mutableStateOf(DEFAULT_REMINDERS) }
+    var contextTagsText by rememberSaveable { mutableStateOf("") }
     var profile by remember { mutableStateOf<Profile?>(null) }
     var calculator by rememberSaveable { mutableStateOf(false) }
     var latestKg by remember { mutableStateOf<Double?>(null) }
@@ -149,6 +150,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
             tKcal = s.trainKcal.toString(); tProtein = s.trainProtein.toString(); tCarbs = s.trainCarbs.toString(); tFat = s.trainFat.toString()
             schedule = s.schedule; detect = s.detectTraining; eatBack = s.eatBack; unit = s.weightUnit
             reminders = s.reminders; profile = s.profile
+            contextTagsText = s.contextTags.joinToString(", ")
             loaded = true
         }
     }
@@ -431,14 +433,33 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                 }
             }
             }
+            val chipsCard: @Composable () -> Unit = {
+            SoftCard {
+                CardTitle("Quick context chips")
+                Text(
+                    "Comma-separated tags shown when logging meals (e.g. Homemade, Olive oil, Air fried).",
+                    fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(bottom = 8.dp),
+                )
+                OutlinedTextField(
+                    value = contextTagsText,
+                    onValueChange = { contextTagsText = it },
+                    label = { Text("Chips") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                GhostButton("Reset to defaults") {
+                    contextTagsText = app.macrolog.data.DEFAULT_CONTEXT_TAGS.joinToString(", ")
+                }
+            }
+            }
             if (isWide()) {
                 // Unfolded: goals and routine on the left, connections and data on the right.
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { goalsCard(); trainingCard(); burnedCard(); remindersCard() }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { goalsCard(); trainingCard(); burnedCard(); remindersCard(); chipsCard() }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { apiCard(); healthCard(); drawingsCard(); backupCard(); updatesCard() }
                 }
             } else {
-                apiCard(); goalsCard(); remindersCard(); trainingCard(); burnedCard(); healthCard(); drawingsCard(); backupCard(); updatesCard()
+                apiCard(); goalsCard(); remindersCard(); trainingCard(); burnedCard(); chipsCard(); healthCard(); drawingsCard(); backupCard(); updatesCard()
             }
 
             if (calculator) {
@@ -461,6 +482,8 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                 PrimaryButton("Save") {
                     val d = AppSettings()
                     fun num(t: String, fallback: Int) = t.toIntOrNull() ?: fallback
+                    val parsedTags = contextTagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                        .ifEmpty { app.macrolog.data.DEFAULT_CONTEXT_TAGS }
                     vm.saveSettings(
                         s.copy(
                             apiKey = key, model = model.ifBlank { DEFAULT_MODEL },
@@ -470,6 +493,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                             trainProtein = num(tProtein, d.trainProtein), trainCarbs = num(tCarbs, d.trainCarbs), trainFat = num(tFat, d.trainFat),
                             schedule = schedule, detectTraining = detect, eatBack = eatBack, weightUnit = unit,
                             illustrate = illustrate, reminders = reminders, profile = profile ?: s.profile,
+                            contextTags = parsedTags,
                         )
                     )
                     onBack()

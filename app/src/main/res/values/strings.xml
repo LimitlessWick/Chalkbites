@@ -1,4 +1,8 @@
 <resources>
     <string name="app_name">Chalkbites</string>
     <string name="widget_description">Today\'s calories and macros</string>
+    <string name="shortcut_snap_short">Snap meal</string>
+    <string name="shortcut_snap_long">Snap a meal photo</string>
+    <string name="shortcut_scan_short">Scan barcode</string>
+    <string name="shortcut_scan_long">Scan a food barcode</string>
 </resources>

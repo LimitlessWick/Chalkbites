@@ -771,6 +771,64 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- quick macros & copy helpers ----------
+
+    fun quickLogMacros(name: String, type: String, kcal: Int, protein: Int, carbs: Int, fat: Int) = viewModelScope.launch {
+        val label = name.trim().ifBlank { "Quick entry" }
+        val item = MealItem(
+            name = label, grams = 0.0,
+            kcal = kcal.toDouble(), protein = protein.toDouble(),
+            carbs = carbs.toDouble(), fat = fat.toDouble(),
+        )
+        val meal = Meal(
+            date = day.value.toString(),
+            time = LocalTime.now().format(HHMM),
+            type = type,
+            name = label,
+            description = "Quick manual entry",
+            context = "",
+            itemsJson = json.encodeToString(itemsSerializer, listOf(item)),
+            kcal = kcal, protein = protein, carbs = carbs, fat = fat,
+            photoPath = null,
+            createdAt = System.currentTimeMillis(),
+            artPath = null,
+        )
+        val id = dao.insert(meal)
+        pushToHealth(listOf(meal.copy(id = id)))
+        refreshWidget()
+        message = "Logged $label · $kcal kcal"
+    }
+
+    fun copyYesterday() = viewModelScope.launch {
+        val targetDate = day.value
+        val sourceMeals = dao.forDateOnce(targetDate.minusDays(1).toString())
+        if (sourceMeals.isEmpty()) {
+            message = "No meals found on ${targetDate.minusDays(1)}."
+            return@launch
+        }
+        val inserted = sourceMeals.map { m ->
+            val copy = m.copy(id = 0, date = targetDate.toString(), createdAt = System.currentTimeMillis())
+            copy.copy(id = dao.insert(copy))
+        }
+        pushToHealth(inserted)
+        refreshWidget()
+        message = "Copied ${inserted.size} meal${if (inserted.size == 1) "" else "s"} from yesterday"
+    }
+
+    fun duplicateToToday(meal: Meal) = viewModelScope.launch {
+        val today = LocalDate.now().toString()
+        val copy = meal.copy(
+            id = 0,
+            date = today,
+            time = LocalTime.now().format(HHMM),
+            createdAt = System.currentTimeMillis(),
+        )
+        val id = dao.insert(copy)
+        pushToHealth(listOf(copy.copy(id = id)))
+        refreshWidget()
+        message = "Copied ${meal.name} to today"
+    }
+
     private fun refreshWidget() {
         viewModelScope.launch { runCatching { ChalkbitesWidget().updateAll(app) } }
     }
