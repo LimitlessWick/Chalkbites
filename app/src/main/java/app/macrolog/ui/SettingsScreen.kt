@@ -346,7 +346,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                 Segmented(
                     app.macrolog.data.GEMINI_MODELS,
                     if (model in app.macrolog.data.GEMINI_MODELS) model else DEFAULT_MODEL,
-                    { if (it.contains("pro")) "2.5 Pro" else "2.5 Flash" },
+                    { if (it.contains("3.8")) "3.8 Flash" else "3.5 Flash-Lite" },
                 ) { model = it }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(

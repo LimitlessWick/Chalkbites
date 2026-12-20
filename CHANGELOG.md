@@ -32,6 +32,12 @@
 - `MacroViewModel.kt` / `SettingsScreen.kt`: **Test & save** now immediately saves working keys/models to DataStore, added a dedicated **Save key** button inside the **Gemini AI** card, updated the placeholder to `AQ.… or AIza…`, and color-coded status feedback (green/red/yellow).
 - Bumped `versionCode = 2`, `versionName = "1.0.1"`.
 
+## v1.0.2: Update deprecated Gemini 2.5 models to 3.5 / 3.8
+- `Settings.kt` / `SettingsScreen.kt`: switched `DEFAULT_MODEL` to `gemini-3.5-flash-lite` and `GEMINI_MODELS` to `["gemini-3.5-flash-lite", "gemini-3.8-flash"]`, auto-migrating any saved `gemini-2.5-flash` or `gemini-2.5-pro` setting.
+- `GeminiClient.kt`: removed deprecated 2.5 `thinkingBudget` override and updated 404 hint to suggest `gemini-3.5-flash-lite` / `gemini-3.8-flash`.
+- Bumped `versionCode = 3`, `versionName = "1.0.2"`.
+
+
 
 
 

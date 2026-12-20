@@ -250,11 +250,6 @@ class GeminiClient {
             putJsonObject("generationConfig") {
                 put("maxOutputTokens", maxTokens)
                 if (jsonMode) put("responseMimeType", "application/json")
-                if (disableThinking && cleanModel.contains("2.5-flash")) {
-                    putJsonObject("thinkingConfig") {
-                        put("thinkingBudget", 0)
-                    }
-                }
             }
         }
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent"
@@ -276,7 +271,7 @@ class GeminiClient {
                     when (response.code) {
                         400 -> apiMessage ?: "Invalid Gemini request (400). Check your API key and model."
                         401, 403 -> "Key rejected (${response.code}): ${apiMessage ?: "Check your Gemini API key in Me › Gemini AI."}"
-                        404 -> "Model '$cleanModel' not found (404). Try gemini-2.5-flash."
+                        404 -> "Model '$cleanModel' not found (404). Try gemini-3.5-flash-lite or gemini-3.8-flash."
                         429 -> "Rate limit reached (429). Try again in a moment."
                         503 -> "Gemini is busy (503). Try again shortly."
                         else -> "Gemini error ${response.code}: ${apiMessage ?: "unknown"}"

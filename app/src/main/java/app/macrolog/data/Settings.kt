@@ -14,8 +14,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
-const val DEFAULT_MODEL = "gemini-2.5-flash"
-val GEMINI_MODELS = listOf("gemini-2.5-flash", "gemini-2.5-pro")
+const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
+val GEMINI_MODELS = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")
 
 data class Goals(val kcal: Int, val protein: Int, val carbs: Int, val fat: Int)
 
@@ -133,7 +133,12 @@ class SettingsRepo(private val context: Context) {
         val d = AppSettings()
         AppSettings(
             apiKey = p[K.apiKey] ?: d.apiKey,
-            model = p[K.model]?.takeIf { it.isNotBlank() && !it.startsWith("claude", ignoreCase = true) } ?: d.model,
+            model = p[K.model]?.takeIf {
+                it.isNotBlank() &&
+                    !it.startsWith("claude", ignoreCase = true) &&
+                    it != "gemini-2.5-flash" &&
+                    it != "gemini-2.5-pro"
+            } ?: d.model,
             kcal = p[K.kcal] ?: d.kcal,
             protein = p[K.protein] ?: d.protein,
             carbs = p[K.carbs] ?: d.carbs,
