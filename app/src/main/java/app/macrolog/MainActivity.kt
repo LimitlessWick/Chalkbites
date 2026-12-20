@@ -1,0 +1,256 @@
+package app.macrolog
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.window.layout.WindowInfoTracker
+import app.macrolog.data.Reminders
+import app.macrolog.ui.CarbsColor
+import app.macrolog.ui.FoldInfo
+import app.macrolog.ui.HomeScreen
+import app.macrolog.ui.LocalFold
+import app.macrolog.ui.LocalPalette
+import app.macrolog.ui.LogMealScreen
+import app.macrolog.ui.MacroTheme
+import app.macrolog.ui.OnboardingScreen
+import app.macrolog.ui.SettingsScreen
+import app.macrolog.ui.TrendsScreen
+import app.macrolog.ui.chalkboard
+import app.macrolog.ui.isWide
+import app.macrolog.ui.toFoldInfo
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    /** Set when a reminder is tapped: "log" opens logging, "checkin" opens Trends. */
+    private val openTarget = mutableStateOf<String?>(null)
+
+    /** Hinge position on foldables, kept current as the phone folds and unfolds. */
+    private val fold = mutableStateOf(FoldInfo())
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) openTarget.value = intent?.getStringExtra(Reminders.EXTRA_OPEN)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                WindowInfoTracker.getOrCreate(this@MainActivity).windowLayoutInfo(this@MainActivity)
+                    .collect { fold.value = it.toFoldInfo() }
+            }
+        }
+        setContent {
+            MacroTheme {
+                CompositionLocalProvider(LocalFold provides fold.value) { App(openTarget) }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(Reminders.EXTRA_OPEN)?.let { openTarget.value = it }
+    }
+}
+
+private enum class AppTab { Today, Trends, Me }
+
+private val TabBarBg = Color(0xFF1E3529)
+private val TabBarLine = Color(0x4DF2EFE6)
+
+@Composable
+private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewModel()) {
+    var tab by rememberSaveable { mutableStateOf(AppTab.Today) }
+    var logOpen by rememberSaveable { mutableStateOf(false) }
+    val meals by vm.meals.collectAsStateWithLifecycle()
+    val loaded by vm.loadedSettings.collectAsStateWithLifecycle()
+    var setupDone by rememberSaveable { mutableStateOf(false) }
+    val p = LocalPalette.current
+
+    LaunchedEffect(openTarget.value) {
+        when (openTarget.value) {
+            "log" -> { vm.startNewMeal(); logOpen = true }
+            "checkin" -> { logOpen = false; tab = AppTab.Trends }
+        }
+        openTarget.value = null
+    }
+
+    val current = loaded
+    if (current == null) {
+        Box(Modifier.fillMaxSize().chalkboard(p))
+        return
+    }
+    if (!current.onboarded && !setupDone) {
+        Box(Modifier.fillMaxSize().chalkboard(p)) {
+            OnboardingScreen(vm) { setupDone = true }
+        }
+        return
+    }
+
+    BackHandler(enabled = logOpen || tab != AppTab.Today) {
+        if (logOpen) {
+            vm.discardMeal()
+            logOpen = false
+        } else {
+            tab = AppTab.Today
+        }
+    }
+
+    Box(Modifier.fillMaxSize().chalkboard(p)) {
+        if (logOpen) {
+            LogMealScreen(
+                vm,
+                mealNumber = meals.count { it.date == vm.mealDate.toString() } + 1,
+                onClose = { logOpen = false },
+            )
+        } else {
+            val wide = isWide()
+            val tabContent: @Composable (Modifier) -> Unit = { m ->
+                Box(m) {
+                    when (tab) {
+                        AppTab.Today -> HomeScreen(
+                            vm,
+                            onLogMeal = { vm.startNewMeal(); logOpen = true },
+                            onEditMeal = { vm.startEdit(it); logOpen = true },
+                            onTrends = { tab = AppTab.Trends },
+                            onSettings = { tab = AppTab.Me },
+                        )
+                        AppTab.Trends -> TrendsScreen(
+                            vm,
+                            onBack = { tab = AppTab.Today },
+                            onOpenDay = { vm.goToDay(it); tab = AppTab.Today },
+                        )
+                        AppTab.Me -> SettingsScreen(
+                            vm,
+                            onBack = { tab = AppTab.Today },
+                        )
+                    }
+                }
+            }
+
+            if (wide) {
+                Row(Modifier.fillMaxSize()) {
+                    // NavigationRail on unfolded / wide screens
+                    Row(Modifier.fillMaxHeight()) {
+                        Column(
+                            Modifier.width(76.dp).fillMaxHeight().background(TabBarBg)
+                                .statusBarsPadding().navigationBarsPadding().padding(vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                TabNavItem("Today", Icons.Outlined.Today, tab == AppTab.Today) { tab = AppTab.Today }
+                                TabNavItem("Trends", Icons.Outlined.BarChart, tab == AppTab.Trends) { tab = AppTab.Trends }
+                                TabNavItem("Me", Icons.Outlined.Person, tab == AppTab.Me) { tab = AppTab.Me }
+                            }
+                            Box(
+                                Modifier.size(48.dp).clip(CircleShape).background(p.btn)
+                                    .clickable { vm.startNewMeal(); logOpen = true },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.Add, "Add meal", tint = p.btnInk, modifier = Modifier.size(26.dp))
+                            }
+                        }
+                        Box(Modifier.width(1.5.dp).fillMaxHeight().background(TabBarLine))
+                    }
+                    tabContent(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    tabContent(Modifier.weight(1f).fillMaxWidth())
+                    Box(Modifier.fillMaxWidth().height(1.5.dp).background(TabBarLine))
+                    Row(
+                        Modifier.fillMaxWidth().background(TabBarBg).navigationBarsPadding().height(68.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TabNavItem("Today", Icons.Outlined.Today, tab == AppTab.Today, Modifier.weight(1f)) { tab = AppTab.Today }
+                        TabNavItem("Trends", Icons.Outlined.BarChart, tab == AppTab.Trends, Modifier.weight(1f)) { tab = AppTab.Trends }
+                        TabNavItem("Me", Icons.Outlined.Person, tab == AppTab.Me, Modifier.weight(1f)) { tab = AppTab.Me }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabNavItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val p = LocalPalette.current
+    val tint = if (selected) p.ink else p.mute
+    Column(
+        modifier.clickable(onClick = onClick).padding(vertical = 6.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.width(24.dp).height(3.dp).clip(RoundedCornerShape(99.dp))
+                .background(if (selected) CarbsColor else Color.Transparent)
+        )
+        Spacer(Modifier.height(4.dp))
+        Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(
+            label,
+            color = tint,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        )
+    }
+}

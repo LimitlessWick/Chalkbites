@@ -1,0 +1,618 @@
+package app.macrolog.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import app.macrolog.SuggestState
+import app.macrolog.ai.Suggestion
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.macrolog.MacroViewModel
+import app.macrolog.QuickItem
+import app.macrolog.data.Meal
+import app.macrolog.data.TrainingSource
+import app.macrolog.totals
+import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
+import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+
+private val DAY_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d")
+
+fun dayName(d: LocalDate): String {
+    val today = LocalDate.now()
+    return when (d) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        today.plusDays(1) -> "Tomorrow"
+        else -> d.format(DAY_FMT)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    vm: MacroViewModel,
+    onLogMeal: () -> Unit,
+    onEditMeal: (Meal) -> Unit,
+    onTrends: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val p = LocalPalette.current
+    val meals by vm.meals.collectAsStateWithLifecycle()
+    val plan by vm.plan.collectAsStateWithLifecycle()
+    val day by vm.day.collectAsStateWithLifecycle()
+    val snack = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val totals = meals.totals()
+    var quickAdd by remember { mutableStateOf(false) }
+    var suggestOpen by remember { mutableStateOf(false) }
+
+    LifecycleResumeEffect(Unit) {
+        vm.refreshDayHealth()
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(vm.message) {
+        vm.message?.let { snack.showSnackbar(it); vm.message = null }
+    }
+
+    var addSheetOpen by remember { mutableStateOf(false) }
+    Scaffold(
+        containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snack) },
+        floatingActionButton = {
+            if (!isWide()) {
+                Box(
+                    Modifier.fillMaxWidth().padding(start = 32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier.size(64.dp).clip(CircleShape).background(p.btn)
+                            .clickable { addSheetOpen = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.Add, "Add a meal", tint = p.btnInk, modifier = Modifier.size(30.dp))
+                    }
+                }
+            }
+        },
+    ) { pad ->
+        val header: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(dayName(day), fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { vm.shiftDay(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day", tint = p.mute) }
+                    Text(
+                        day.format(DAY_FMT), color = p.mute, fontSize = 14.sp,
+                        modifier = Modifier.clickable { vm.goToDay(LocalDate.now()) },
+                    )
+                    IconButton(onClick = { vm.shiftDay(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day", tint = p.mute) }
+                }
+        }
+        val dayRow: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.clip(CircleShape)
+                            .background(if (plan.training) p.ink else Color.Transparent)
+                            .border(1.5.dp, if (plan.training) p.ink else p.line, CircleShape)
+                            .clickable { vm.toggleTraining() }
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val ink = if (plan.training) p.btnInk else p.ink
+                        Icon(if (plan.training) Icons.Outlined.FitnessCenter else Icons.Outlined.SelfImprovement, null, tint = ink, modifier = Modifier.size(16.dp))
+                        Text(if (plan.training) "Training day" else "Rest day", color = ink, fontSize = 15.sp)
+                    }
+                }
+        }
+        val summary: @Composable () -> Unit = {
+                SoftCard(padding = 20.dp) {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        CalorieRing(totals.kcal, plan.goals.kcal)
+                        MacroBar("Protein", totals.protein, plan.goals.protein, ProteinColor)
+                        MacroBar("Carbs", totals.carbs, plan.goals.carbs, CarbsColor)
+                        MacroBar("Fat", totals.fat, plan.goals.fat, FatColor)
+                        val why = when (plan.source) {
+                            TrainingSource.Manual -> if (plan.training) "Training goals · set by you" else "Rest goals · set by you"
+                            TrainingSource.Workout -> "Training goals · workout found in Health Connect"
+                            TrainingSource.Schedule -> if (plan.training) "Training goals · from your schedule" else "Rest-day goals"
+                        }
+                        Text(why, color = p.mute, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
+                        Row(
+                            Modifier.fillMaxWidth().clip(CircleShape).border(1.5.dp, p.line, CircleShape)
+                                .clickable { suggestOpen = true }.padding(horizontal = 16.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(Icons.Outlined.AutoAwesome, null, tint = CarbsColor, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("What should I eat?", color = p.ink, fontSize = 18.sp)
+                        }
+                        plan.burned?.let { burned ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.LocalFireDepartment, null, tint = FatColor, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "Burned ${burned.roundToInt()} kcal" +
+                                        if (plan.bonusKcal > 0) " · +${plan.bonusKcal} added to your goal" else "",
+                                    color = p.mute, fontSize = 14.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+        }
+        val mealsHeader: @Composable () -> Unit = {
+                Row(Modifier.padding(start = 4.dp, top = 6.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        if (day == LocalDate.now()) "Today's meals" else "Meals · ${dayName(day)}",
+                        fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (meals.isNotEmpty()) Text("Tap to edit · swipe left to delete", fontSize = 13.sp, color = p.mute)
+                }
+        }
+        val emptyCard: @Composable () -> Unit = {
+                    SoftCard(padding = 26.dp) {
+                        Text(
+                            "Nothing logged yet. Tap Log meal and snap a photo, or the lightning button to re-log a favorite.",
+                            color = p.mute, modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+        }
+        val remove: (Meal) -> Unit = { meal ->
+            vm.delete(meal)
+            scope.launch {
+                val r = snack.showSnackbar("${meal.name} removed", "Undo", duration = SnackbarDuration.Short)
+                if (r == SnackbarResult.ActionPerformed) vm.restore(meal) else vm.forgetPhoto(meal)
+            }
+        }
+        val fold = LocalFold.current
+        val tabletop = fold.tabletopHingeTopPx != null
+        val listBottom = pad.calculateBottomPadding() + 140.dp
+
+        if (isWide() || tabletop) {
+            // Unfolded or tabletop: non-scrolling Today summary on the left, quick actions + meal list on the right.
+            val overview: @Composable (Modifier) -> Unit = { m ->
+                Column(
+                    m.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        header()
+                        dayRow()
+                        summary()
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        SoftCard(Modifier.weight(1f), padding = 10.dp) {
+                            Text("Eaten today", fontSize = 12.sp, color = p.mute)
+                            Text("${totals.kcal} kcal", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.ink)
+                        }
+                        SoftCard(Modifier.weight(1f), padding = 10.dp) {
+                            Text("Gemini AI", fontSize = 12.sp, color = p.mute)
+                            Text(
+                                vm.geminiStatus ?: if (vm.settings.value.apiKey.isBlank()) "Add key in Me" else "Ready",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (vm.geminiStatus == "Connected") Color(0xFF8BC497) else CarbsColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+            val list: @Composable (Modifier) -> Unit = { m ->
+                Column(m.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.btn)
+                                .clickable { onLogMeal() }.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("Snap meal", color = p.btnInk, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.5.dp, p.line, RoundedCornerShape(14.dp))
+                                .clickable { addSheetOpen = true }.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("More options", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
+                    }
+                    LazyColumn(
+                        Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        item { mealsHeader() }
+                        if (meals.isEmpty()) item { emptyCard() }
+                        else items(meals, key = { it.id }) { meal -> SwipeMealRow(meal, onOpen = { onEditMeal(meal) }) { remove(meal) } }
+                    }
+                }
+            }
+            val area = Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())
+            if (tabletop) TopBottom(area, top = overview, bottom = list)
+            else TwoPane(area.padding(horizontal = 8.dp), leftWeight = 0.46f, left = overview, right = list)
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 8.dp, bottom = listBottom),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item { header() }
+                item { dayRow() }
+                item { summary() }
+                item { mealsHeader() }
+                if (meals.isEmpty()) item { emptyCard() }
+                else items(meals, key = { it.id }) { meal -> SwipeMealRow(meal, onOpen = { onEditMeal(meal) }) { remove(meal) } }
+            }
+        }
+    }
+
+    if (addSheetOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { addSheetOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = p.bg,
+            contentColor = p.ink,
+        ) {
+            Column(
+                Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Add a meal", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = p.ink)
+                Box(
+                    Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(16.dp)).background(p.btn)
+                        .clickable { addSheetOpen = false; onLogMeal() }
+                        .padding(horizontal = 18.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Column {
+                        Text("Snap or log a meal", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.btnInk)
+                        Text("Gemini AI counts it and draws it in chalk", fontSize = 13.sp, color = p.btnInk.copy(alpha = 0.78f))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, p.line, RoundedCornerShape(16.dp))
+                            .clickable { addSheetOpen = false; quickAdd = true },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Favorites", fontWeight = FontWeight.SemiBold, color = p.ink) }
+                    Box(
+                        Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, p.line, RoundedCornerShape(16.dp))
+                            .clickable { addSheetOpen = false; onLogMeal() },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Scan package", fontWeight = FontWeight.SemiBold, color = p.ink) }
+                    Box(
+                        Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, p.line, RoundedCornerShape(16.dp))
+                            .clickable { addSheetOpen = false; onLogMeal() },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Describe it", fontWeight = FontWeight.SemiBold, color = p.ink) }
+                }
+                Text(
+                    "Powered by Gemini AI for barcodes, nutrition labels, and food photos.",
+                    fontSize = 13.sp, color = p.mute,
+                )
+                Box(
+                    Modifier.fillMaxWidth().clickable { addSheetOpen = false; suggestOpen = true }.padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Not sure? What should I eat?", color = CarbsColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+
+    if (suggestOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { suggestOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = p.card,
+            contentColor = p.ink,
+        ) {
+            SuggestSheet(vm) { sg -> vm.logSuggestion(sg); suggestOpen = false }
+        }
+    }
+
+    if (quickAdd) {
+        ModalBottomSheet(
+            onDismissRequest = { quickAdd = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = p.card,
+            contentColor = p.ink,
+        ) {
+            QuickAddSheet(vm) { item -> vm.quickLog(item); quickAdd = false }
+        }
+    }
+}
+
+@Composable
+private fun QuickAddSheet(vm: MacroViewModel, onPick: (QuickItem) -> Unit) {
+    val p = LocalPalette.current
+    val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val recents by vm.recents.collectAsStateWithLifecycle()
+    val day by vm.day.collectAsStateWithLifecycle()
+    LazyColumn(Modifier.navigationBarsPadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item {
+            Text("Quick add", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = p.ink)
+            Text("Tap to log it ${if (day == LocalDate.now()) "now" else "on ${dayName(day)}"}.", color = p.mute)
+            Spacer(Modifier.height(8.dp))
+        }
+        item { SheetHeading("Favorites") }
+        if (favorites.isEmpty()) {
+            item { Text("Tap the star when you log a meal to save it here.", color = p.mute, modifier = Modifier.padding(vertical = 6.dp)) }
+        } else {
+            items(favorites, key = { "f${it.id}" }) { f ->
+                val q = QuickItem(f.name, f.type, f.itemsJson, f.kcal, f.protein, f.carbs, f.fat, f.artPath, favorite = f)
+                QuickRow(q, subtitle = f.type, onClick = { onPick(q) }, onDelete = { vm.deleteFavorite(f) })
+            }
+        }
+        item { Spacer(Modifier.height(6.dp)); SheetHeading("Recent") }
+        if (recents.isEmpty()) {
+            item { Text("Meals from the last two weeks show up here.", color = p.mute, modifier = Modifier.padding(vertical = 6.dp)) }
+        } else {
+            items(recents, key = { "r${it.name}" }) { q ->
+                val last = q.lastDate?.let { runCatching { dayName(LocalDate.parse(it)) }.getOrNull() }
+                QuickRow(q, subtitle = listOfNotNull(q.type, last).joinToString(" · "), onClick = { onPick(q) }, onDelete = null)
+            }
+        }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun SuggestSheet(vm: MacroViewModel, onLog: (Suggestion) -> Unit) {
+    val p = LocalPalette.current
+    var request by rememberSaveable { mutableStateOf("") }
+    val state = vm.suggest
+    LazyColumn(Modifier.navigationBarsPadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Text("What should I eat?", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = p.ink)
+            Text("Gemini AI suggests meals that fit what's left of your day.", color = p.mute)
+        }
+        item {
+            OutlinedTextField(
+                value = request, onValueChange = { request = it.take(300) },
+                label = { Text("Anything in mind? (optional)") },
+                placeholder = { Text("High protein, I have eggs, rice and spinach") },
+                modifier = Modifier.fillMaxWidth(), minLines = 2,
+            )
+            Spacer(Modifier.height(10.dp))
+            PrimaryButton(
+                if (state is SuggestState.Ready) "New ideas" else "Get ideas",
+                enabled = state !is SuggestState.Loading,
+            ) { vm.suggestMeals(request) }
+        }
+        when (state) {
+            SuggestState.Idle -> {}
+            SuggestState.Loading -> item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), color = p.ink, strokeWidth = 2.5.dp)
+                    Spacer(Modifier.width(12.dp)); Text("Thinking…", color = p.mute)
+                }
+            }
+            is SuggestState.Error -> item { Text(state.message, color = FatColor) }
+            is SuggestState.Ready -> {
+                item {
+                    val l = state.left
+                    Text(
+                        "Left today: ${l.kcal} kcal · ${l.protein}g protein · ${l.carbs}g carbs · ${l.fat}g fat",
+                        color = p.mute, fontSize = 15.sp,
+                    )
+                }
+                items(state.list) { sg ->
+                    SoftCard(padding = 14.dp) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f)) {
+                                Text(sg.name, fontSize = 19.sp, color = p.ink)
+                                if (sg.why.isNotBlank()) Text(sg.why, fontSize = 14.sp, color = p.mute)
+                            }
+                            Text("${sg.kcal.roundToInt()}", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = p.ink)
+                        }
+                        Text(
+                            sg.items.joinToString(" · ") { "${it.name} ${it.grams.roundToInt()}g" },
+                            fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(vertical = 6.dp),
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${sg.protein.roundToInt()}g P · ${sg.carbs.roundToInt()}g C · ${sg.fat.roundToInt()}g F",
+                                fontSize = 14.sp, color = p.mute, modifier = Modifier.weight(1f),
+                            )
+                            GhostButton("Log this") { onLog(sg) }
+                        }
+                    }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun SheetHeading(text: String) {
+    val p = LocalPalette.current
+    Column {
+        Text(text, fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 19.sp, color = p.ink)
+        HorizontalDivider(color = p.line, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+    }
+}
+
+@Composable
+private fun QuickRow(q: QuickItem, subtitle: String, onClick: () -> Unit, onDelete: (() -> Unit)?) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Thumb(q.artPath, q.name, 48)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (q.favorite != null) { Icon(Icons.Filled.Star, null, tint = CarbsColor, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
+                Text(q.name, fontSize = 17.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text("$subtitle · ${q.protein}g P · ${q.carbs}g C · ${q.fat}g F", fontSize = 13.sp, color = p.mute, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("${q.kcal}", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.ink)
+        if (onDelete != null) {
+            IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, "Remove ${q.name} from favorites", tint = p.mute, modifier = Modifier.size(18.dp)) }
+        } else {
+            Spacer(Modifier.width(12.dp))
+        }
+    }
+}
+
+/** A meal's chalk drawing (or photo, or first letter) in a small rounded square. */
+@Composable
+fun Thumb(path: String?, name: String, sizeDp: Int, isArt: Boolean = path?.endsWith(".svg") == true) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(10.dp)
+    if (path != null && File(path).exists()) {
+        AsyncImage(
+            model = File(path), contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.size(sizeDp.dp).clip(shape).background(p.photo)
+                .then(if (isArt) Modifier.chalkGrain() else Modifier),
+        )
+    } else {
+        Box(Modifier.size(sizeDp.dp).clip(shape).background(p.photo), contentAlignment = Alignment.Center) {
+            Text(name.take(1).uppercase(), fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, color = p.photoInk, fontSize = (sizeDp / 3).sp)
+        }
+    }
+}
+
+@Composable
+private fun MealRow(meal: Meal, onOpen: () -> Unit, @Suppress("UNUSED_PARAMETER") onDelete: () -> Unit) {
+    val p = LocalPalette.current
+    SoftCard(modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpen), padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Thumb(meal.artPath ?: meal.photoPath, meal.name, 64, isArt = meal.artPath != null)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("${meal.type} · ${meal.time}", fontSize = 13.sp, color = p.mute)
+                Text(meal.name, fontSize = 18.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MacroTag(ProteinColor, "${meal.protein}g P")
+                    MacroTag(CarbsColor, "${meal.carbs}g C")
+                    MacroTag(FatColor, "${meal.fat}g F")
+                }
+            }
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 6.dp)) {
+                Text("${meal.kcal}", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink)
+                Text("kcal", fontSize = 12.sp, color = p.mute)
+            }
+        }
+    }
+}
+
+/** Swipe a meal to the left to delete it (Undo comes up below). Screen readers get a Delete action. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeMealRow(meal: Meal, onOpen: () -> Unit, onDelete: () -> Unit) {
+    val p = LocalPalette.current
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = { v -> if (v == SwipeToDismissBoxValue.EndToStart) { onDelete(); true } else false },
+    )
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        modifier = Modifier.semantics {
+            customActions = listOf(CustomAccessibilityAction("Delete ${meal.name}") { onDelete(); true })
+        },
+        backgroundContent = {
+            Box(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(FatColor).padding(horizontal = 22.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.DeleteOutline, null, tint = p.btnInk)
+                    Text("Delete", color = p.btnInk, fontSize = 18.sp)
+                }
+            }
+        },
+    ) {
+        MealRow(meal, onOpen, onDelete)
+    }
+}
+
+@Composable
+private fun MacroTag(color: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Dot(color, 7.dp); Spacer(Modifier.width(4.dp))
+        Text(text, fontSize = 14.sp, color = LocalPalette.current.mute)
+    }
+}

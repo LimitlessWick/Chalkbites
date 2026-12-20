@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Chalkbites</string>
+    <string name="widget_description">Today\'s calories and macros</string>
+</resources>

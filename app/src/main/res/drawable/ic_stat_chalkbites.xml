@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon: the bowl with a bite out of the rim, in one color -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M18.4,6.2 A8.5,8.5 0 1,1 13.6,3.6" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M13.6,3.6 q0.9,1.6 2.4,1.1 q0.6,1.6 2.4,1.5" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M7,11 q1.5,-1.2 3,0 t3,0 t3,0 M7,14 q1.5,-1.2 3,0 t3,0 t3,0" />
+</vector>
