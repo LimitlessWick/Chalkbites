@@ -37,6 +37,12 @@
 - `GeminiClient.kt`: removed deprecated 2.5 `thinkingBudget` override and updated 404 hint to suggest `gemini-3.5-flash-lite` / `gemini-3.8-flash`.
 - Bumped `versionCode = 3`, `versionName = "1.0.2"`.
 
+## v1.0.3: Auto-release GitHub Action & launch update check
+- Added `.github/workflows/release.yml` to automatically build, sign, verify, and attach `Chalkbites-<tag>.apk` to GitHub Releases on every `v*` tag push (once repo signing secrets are added).
+- Added quiet auto-check on launch in `MainActivity.kt` with a dismissible **Update / Later** banner that downloads and launches the in-place installer.
+- Bumped `versionCode = 4`, `versionName = "1.0.3"`.
+
+
 
 
 

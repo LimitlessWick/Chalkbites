@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,7 +57,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.window.layout.WindowInfoTracker
+import app.macrolog.data.AppUpdater
 import app.macrolog.data.Reminders
+import app.macrolog.data.UpdateState
 import app.macrolog.ui.CarbsColor
 import app.macrolog.ui.FoldInfo
 import app.macrolog.ui.HomeScreen
@@ -112,6 +118,10 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
     val meals by vm.meals.collectAsStateWithLifecycle()
     val loaded by vm.loadedSettings.collectAsStateWithLifecycle()
     var setupDone by rememberSaveable { mutableStateOf(false) }
+    var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    var updateDismissed by rememberSaveable { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val p = LocalPalette.current
 
     LaunchedEffect(openTarget.value) {
@@ -120,6 +130,13 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
             "checkin" -> { logOpen = false; tab = AppTab.Trends }
         }
         openTarget.value = null
+    }
+
+    LaunchedEffect(loaded?.onboarded) {
+        if (loaded?.onboarded == true && updateState == UpdateState.Idle) {
+            val res = AppUpdater.checkForUpdate(ctx)
+            if (res is UpdateState.Available) updateState = res
+        }
     }
 
     val current = loaded
@@ -152,25 +169,86 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
             )
         } else {
             val wide = isWide()
+            val updateBanner: @Composable () -> Unit = {
+                if (!updateDismissed) {
+                    val st = updateState
+                    if (st is UpdateState.Available || st is UpdateState.Downloading || st is UpdateState.Ready) {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(p.card)
+                                .border(1.5.dp, CarbsColor, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            when (st) {
+                                is UpdateState.Available -> {
+                                    Text("Update v${st.release.version} ready", color = p.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                    Text(
+                                        "Later", color = p.mute, fontSize = 13.sp,
+                                        modifier = Modifier.clickable { updateDismissed = true }.padding(horizontal = 4.dp),
+                                    )
+                                    Box(
+                                        Modifier.clip(RoundedCornerShape(99.dp)).background(p.btn)
+                                            .clickable {
+                                                updateState = UpdateState.Downloading(st.release, 0)
+                                                scope.launch {
+                                                    val dl = AppUpdater.downloadApk(ctx, st.release) { pct ->
+                                                        updateState = UpdateState.Downloading(st.release, pct)
+                                                    }
+                                                    dl.onSuccess { apk ->
+                                                        updateState = UpdateState.Ready(apk, st.release)
+                                                        AppUpdater.installApk(ctx, apk)?.let { vm.message = it }
+                                                    }.onFailure {
+                                                        updateDismissed = true
+                                                    }
+                                                }
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                                    ) { Text("Update", color = p.btnInk, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                                }
+                                is UpdateState.Downloading -> {
+                                    Text("Downloading v${st.release.version}… ${st.progress}%", color = CarbsColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                }
+                                is UpdateState.Ready -> {
+                                    Text("v${st.release.version} downloaded", color = p.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                    Box(
+                                        Modifier.clip(RoundedCornerShape(99.dp)).background(p.btn)
+                                            .clickable { AppUpdater.installApk(ctx, st.apk)?.let { vm.message = it } }
+                                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                                    ) { Text("Install", color = p.btnInk, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                                }
+                                else -> {}
+                            }
+                        }
+                    }
+                }
+            }
             val tabContent: @Composable (Modifier) -> Unit = { m ->
-                Box(m) {
-                    when (tab) {
-                        AppTab.Today -> HomeScreen(
-                            vm,
-                            onLogMeal = { vm.startNewMeal(); logOpen = true },
-                            onEditMeal = { vm.startEdit(it); logOpen = true },
-                            onTrends = { tab = AppTab.Trends },
-                            onSettings = { tab = AppTab.Me },
-                        )
-                        AppTab.Trends -> TrendsScreen(
-                            vm,
-                            onBack = { tab = AppTab.Today },
-                            onOpenDay = { vm.goToDay(it); tab = AppTab.Today },
-                        )
-                        AppTab.Me -> SettingsScreen(
-                            vm,
-                            onBack = { tab = AppTab.Today },
-                        )
+                Column(m) {
+                    updateBanner()
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (tab) {
+                            AppTab.Today -> HomeScreen(
+                                vm,
+                                onLogMeal = { vm.startNewMeal(); logOpen = true },
+                                onEditMeal = { vm.startEdit(it); logOpen = true },
+                                onTrends = { tab = AppTab.Trends },
+                                onSettings = { tab = AppTab.Me },
+                            )
+                            AppTab.Trends -> TrendsScreen(
+                                vm,
+                                onBack = { tab = AppTab.Today },
+                                onOpenDay = { vm.goToDay(it); tab = AppTab.Today },
+                            )
+                            AppTab.Me -> SettingsScreen(
+                                vm,
+                                onBack = { tab = AppTab.Today },
+                            )
+                        }
                     }
                 }
             }
