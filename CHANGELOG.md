@@ -69,6 +69,11 @@
 - Replaced `ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml` with the new **CB Monogram** vector adaptive icon featuring the bite-mark notch on the **B** and three colored P/C/F macro chalk dashes (`#8EC5FF`, `#FFDF7E`, `#FF9C88`) inside the adaptive safe zone.
 - Bumped `versionCode = 8`, `versionName = "1.0.7"`.
 
+## iPhone / Web PWA (GitHub Pages)
+- Added offline-first **Chalkbites PWA** under `pwa/` (`index.html`, `manifest.json`, `sw.js`, bundled `Cabin Sketch` & `Patrick Hand` fonts, and **CB Monogram** PNG icons including `apple-touch-icon-180.png`).
+- Added `.github/workflows/pages.yml` to automatically deploy `pwa/` to `https://limitlesswick.github.io/Chalkbites/`.
+
+
 
 
 

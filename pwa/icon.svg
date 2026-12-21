@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
+  <rect width="108" height="108" fill="#233D31"/>
+  <!-- Bold chunky "C" -->
+  <path fill="#F2EFE6" d="M48.8,37.8 C44.2,34.4 36.2,34.6 31.8,39.4 C27.4,44.2 26.8,54.2 30.8,60.4 C34.8,66.6 43.2,67.6 49.0,63.2 L45.6,57.4 C42.4,59.8 37.8,59.6 35.8,56.0 C33.8,52.4 34.0,46.0 36.6,43.2 C39.2,40.4 43.4,40.6 45.8,43.0 Z"/>
+  <!-- Bold chunky "B" with bite-mark notch -->
+  <path fill="#F2EFE6" fill-rule="evenodd" d="M54.2,35.6 L66.6,35.6 C68.0,35.6 69.2,35.8 70.2,36.2 C69.2,37.8 69.8,39.8 71.5,40.4 C71.1,42.2 72.3,44.0 74.1,44.2 C74.4,46.2 73.6,48.6 71.6,50.0 C75.2,51.4 77.6,54.6 77.6,58.4 C77.6,63.8 73.2,66.4 66.8,66.4 L54.2,66.4 Z M61.2,41.6 L61.2,48.2 L65.8,48.2 C68.0,48.2 69.4,47.0 69.4,45.0 C69.4,42.8 68.0,41.6 65.8,41.6 Z M61.2,53.8 L61.2,60.4 L66.4,60.4 C69.0,60.4 70.6,59.2 70.6,57.0 C70.6,55.0 69.0,53.8 66.4,53.8 Z"/>
+  <!-- Three macro chalk dashes: Protein, Carbs, Fat -->
+  <path stroke="#8EC5FF" stroke-width="3.6" stroke-linecap="round" fill="none" d="M31.0,73.5 L44.0,73.2"/>
+  <path stroke="#FFDF7E" stroke-width="3.6" stroke-linecap="round" fill="none" d="M48.5,73.2 L61.5,73.5"/>
+  <path stroke="#FF9C88" stroke-width="3.6" stroke-linecap="round" fill="none" d="M66.0,73.4 L78.0,73.1"/>
+</svg>
