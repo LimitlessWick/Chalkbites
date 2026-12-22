@@ -70,7 +70,10 @@ data class AppSettings(
     /** Share of calories burned (from Health Connect) added to the day's goal: 0, 50 or 100. */
     val eatBack: Int = 0,
     val weightUnit: String = "lb",
-    val illustrate: Boolean = true,
+    val illustrate: Boolean = false,
+    val themeId: String = "classic",
+    val oledBlack: Boolean = false,
+    val figureStyle: String = "lifter",
     // Today's Health Connect readings, kept for the widget
     val cacheDate: String = "",
     val cacheBurned: Double? = null,
@@ -109,6 +112,9 @@ class SettingsRepo(private val context: Context) {
         val eatBack = intPreferencesKey("eat_back")
         val unit = stringPreferencesKey("weight_unit")
         val illustrate = booleanPreferencesKey("illustrate")
+        val themeId = stringPreferencesKey("theme_id")
+        val oledBlack = booleanPreferencesKey("oled_black")
+        val figureStyle = stringPreferencesKey("figure_style")
         val cacheDate = stringPreferencesKey("cache_date")
         val cacheBurned = doublePreferencesKey("cache_burned")
         val cacheExercised = intPreferencesKey("cache_exercised")
@@ -159,6 +165,9 @@ class SettingsRepo(private val context: Context) {
             eatBack = p[K.eatBack] ?: d.eatBack,
             weightUnit = p[K.unit] ?: d.weightUnit,
             illustrate = p[K.illustrate] ?: d.illustrate,
+            themeId = p[K.themeId] ?: d.themeId,
+            oledBlack = p[K.oledBlack] ?: d.oledBlack,
+            figureStyle = p[K.figureStyle] ?: d.figureStyle,
             cacheDate = p[K.cacheDate] ?: "",
             cacheBurned = p[K.cacheBurned],
             cacheExercised = when (p[K.cacheExercised]) { 1 -> true; 0 -> false; else -> null },
@@ -185,6 +194,9 @@ class SettingsRepo(private val context: Context) {
             it[K.eatBack] = s.eatBack
             it[K.unit] = s.weightUnit
             it[K.illustrate] = s.illustrate
+            it[K.themeId] = s.themeId
+            it[K.oledBlack] = s.oledBlack
+            it[K.figureStyle] = s.figureStyle
             it[K.reminders] = encodeReminders(s.reminders)
             it[K.contextTags] = s.contextTags.map { t -> t.trim() }.filter { t -> t.isNotEmpty() }.joinToString("||")
             s.profile?.let { pr -> it[K.profile] = Json.encodeToString(Profile.serializer(), pr) }

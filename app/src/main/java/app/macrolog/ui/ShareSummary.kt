@@ -4,10 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import app.macrolog.R
@@ -15,7 +16,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Renders a crisp 1080x1080 chalkboard summary image of the user's week/month
+ * Renders a crisp 1080x1080 chalkboard summary image matched to the active Chalked theme
  * and opens Android's native share sheet via FileProvider.
  */
 fun shareWeeklySummary(
@@ -29,56 +30,65 @@ fun shareWeeklySummary(
     avgFat: Int,
     trainingDays: Int,
     totalDays: Int,
+    themeId: String = "classic",
+    oledBlack: Boolean = false,
 ) {
     val size = 1080
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
+    val spec = themeById(themeId)
+    val p = paletteFor(spec, oledBlack)
 
-    val titleFace = runCatching { ResourcesCompat.getFont(context, R.font.cabin_sketch_bold) }.getOrNull() ?: Typeface.DEFAULT_BOLD
-    val bodyFace = runCatching { ResourcesCompat.getFont(context, R.font.patrick_hand) }.getOrNull() ?: Typeface.DEFAULT
+    val titleFace = runCatching { ResourcesCompat.getFont(context, R.font.caveat_brush) }.getOrNull() ?: Typeface.DEFAULT_BOLD
+    val bodyFace = runCatching { ResourcesCompat.getFont(context, R.font.schoolbell) }.getOrNull() ?: Typeface.DEFAULT
 
-    // Board background
-    c.drawColor(Color.parseColor("#233D31"))
+    c.drawColor(p.bg.toArgb())
 
-    // Faint chalk border frame
+    // Subtle radial glows matching Chalked's board lighting
+    val g1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.glow1.toArgb() }
+    val g2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.glow2.toArgb() }
+    c.drawCircle(size * 0.18f, size * 0.08f, size * 0.45f, g1)
+    c.drawCircle(size * 0.85f, size * 0.90f, size * 0.48f, g2)
+
+    // Dashed chalk border frame
     val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 6f
-        color = Color.parseColor("#73F2EFE6")
+        color = p.carbs.copy(alpha = 0.72f).toArgb()
+        pathEffect = DashPathEffect(floatArrayOf(24f, 14f), 0f)
     }
     c.drawRoundRect(RectF(48f, 48f, size - 48f, size - 48f), 40f, 40f, borderPaint)
 
     val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F2EFE6")
+        color = p.ink.toArgb()
         typeface = titleFace
         textAlign = Paint.Align.CENTER
     }
     val mute = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#B4C5B9")
+        color = p.mute.toArgb()
         typeface = bodyFace
         textAlign = Paint.Align.CENTER
     }
     val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#284536")
+        color = p.panel.toArgb()
         style = Paint.Style.FILL
     }
     val cardStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#73F2EFE6")
+        color = p.line.toArgb()
         style = Paint.Style.STROKE
-        strokeWidth = 3f
+        strokeWidth = 4f
+        pathEffect = DashPathEffect(floatArrayOf(18f, 10f), 0f)
     }
 
-    // Header
-    ink.textSize = 96f
+    ink.textSize = 98f
     c.drawText("Chalkbites", size / 2f, 190f, ink)
-    mute.textSize = 44f
+    mute.textSize = 42f
     c.drawText("$title Summary · $trainingDays of $totalDays training days", size / 2f, 255f, mute)
 
-    // 3 Stat tiles
     val tiles = listOf(
-        Triple("AVG KCAL", if (avgKcal > 0) "%,d".format(avgKcal) else "–", "#F2EFE6"),
-        Triple("ON TARGET", onTarget, "#FFDF7E"),
-        Triple("STREAK", "$streakDays d", "#8EC5FF"),
+        Triple("AVG KCAL", if (avgKcal > 0) "%,d".format(avgKcal) else "–", p.ink.toArgb()),
+        Triple("ON TARGET", onTarget, p.carbs.toArgb()),
+        Triple("STREAK", "$streakDays d", p.protein.toArgb()),
     )
     val tileW = 290f
     val tileH = 210f
@@ -86,19 +96,18 @@ fun shareWeeklySummary(
     val startX = (size - (tileW * 3 + gap * 2)) / 2f
     val topY = 330f
 
-    tiles.forEachIndexed { i, (label, value, colorHex) ->
+    tiles.forEachIndexed { i, (label, value, colorInt) ->
         val left = startX + i * (tileW + gap)
         val rect = RectF(left, topY, left + tileW, topY + tileH)
         c.drawRoundRect(rect, 28f, 28f, cardPaint)
         c.drawRoundRect(rect, 28f, 28f, cardStroke)
         mute.textSize = 30f
         c.drawText(label, rect.centerX(), rect.top + 68f, mute)
-        ink.color = Color.parseColor(colorHex)
+        ink.color = colorInt
         ink.textSize = 68f
         c.drawText(value, rect.centerX(), rect.top + 152f, ink)
     }
 
-    // Average Macros card
     val mRect = RectF(90f, 610f, size - 90f, 890f)
     c.drawRoundRect(mRect, 32f, 32f, cardPaint)
     c.drawRoundRect(mRect, 32f, 32f, cardStroke)
@@ -106,22 +115,21 @@ fun shareWeeklySummary(
     c.drawText("AVERAGE DAILY MACROS", size / 2f, 675f, mute)
 
     val macros = listOf(
-        Triple("Protein", "${avgProtein}g", "#8EC5FF"),
-        Triple("Carbs", "${avgCarbs}g", "#FFDF7E"),
-        Triple("Fat", "${avgFat}g", "#FF9C88"),
+        Triple("Protein", "${avgProtein}g", p.protein.toArgb()),
+        Triple("Carbs", "${avgCarbs}g", p.carbs.toArgb()),
+        Triple("Fat", "${avgFat}g", p.fat.toArgb()),
     )
-    macros.forEachIndexed { i, (label, value, colorHex) ->
+    macros.forEachIndexed { i, (label, value, colorInt) ->
         val cx = mRect.left + (mRect.width() / 3f) * (i + 0.5f)
-        ink.color = Color.parseColor(colorHex)
-        ink.textSize = 72f
+        ink.color = colorInt
+        ink.textSize = 74f
         c.drawText(value, cx, 785f, ink)
         mute.textSize = 34f
         c.drawText(label, cx, 840f, mute)
     }
 
-    // Footer
-    mute.textSize = 32f
-    c.drawText("Tracked on the board with Chalkbites", size / 2f, 975f, mute)
+    mute.textSize = 30f
+    c.drawText("${spec.name} Board · Chalkbites", size / 2f, 975f, mute)
 
     val dir = File(context.cacheDir, "shares").apply { mkdirs() }
     val outFile = File(dir, "chalkbites-summary.png")

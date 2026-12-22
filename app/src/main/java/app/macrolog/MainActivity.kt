@@ -96,9 +96,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            MacroTheme {
-                CompositionLocalProvider(LocalFold provides fold.value) { App(openTarget) }
-            }
+            CompositionLocalProvider(LocalFold provides fold.value) { App(openTarget) }
         }
     }
 
@@ -110,9 +108,6 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppTab { Today, Trends, Me }
-
-private val TabBarBg = Color(0xFF1E3529)
-private val TabBarLine = Color(0x4DF2EFE6)
 
 @Composable
 private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewModel()) {
@@ -126,7 +121,6 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
     var updateDismissed by rememberSaveable { mutableStateOf(false) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val p = LocalPalette.current
 
     LaunchedEffect(openTarget.value) {
         when (openTarget.value) {
@@ -146,24 +140,68 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
     }
 
     val current = loaded
-    if (current == null) {
-        Box(Modifier.fillMaxSize().chalkboard(p))
-        return
-    }
-    if (!current.onboarded && !setupDone) {
-        Box(Modifier.fillMaxSize().chalkboard(p)) {
-            OnboardingScreen(vm) { setupDone = true }
+    MacroTheme(
+        themeId = current?.themeId ?: "classic",
+        oledBlack = current?.oledBlack ?: false,
+        figureStyle = current?.figureStyle ?: "lifter",
+    ) {
+        val p = LocalPalette.current
+        if (current == null) {
+            Box(Modifier.fillMaxSize().chalkboard(p))
+            return@MacroTheme
         }
-        return
+        if (!current.onboarded && !setupDone) {
+            Box(Modifier.fillMaxSize().chalkboard(p)) {
+                OnboardingScreen(vm) { setupDone = true }
+            }
+            return@MacroTheme
+        }
+        AppShell(
+            vm = vm,
+            meals = meals,
+            tab = tab,
+            onTab = { tab = it },
+            logOpen = logOpen,
+            logStartMode = logStartMode,
+            onOpenLog = { mode -> vm.startNewMeal(); logStartMode = mode; logOpen = true },
+            onEditMeal = { vm.startEdit(it); logStartMode = null; logOpen = true },
+            onCloseLog = { logStartMode = null; logOpen = false },
+            updateState = updateState,
+            onUpdateState = { updateState = it },
+            updateDismissed = updateDismissed,
+            onDismissUpdate = { updateDismissed = true },
+            ctx = ctx,
+            scope = scope,
+        )
     }
+}
+
+@Composable
+private fun AppShell(
+    vm: MacroViewModel,
+    meals: List<app.macrolog.data.Meal>,
+    tab: AppTab,
+    onTab: (AppTab) -> Unit,
+    logOpen: Boolean,
+    logStartMode: String?,
+    onOpenLog: (String?) -> Unit,
+    onEditMeal: (app.macrolog.data.Meal) -> Unit,
+    onCloseLog: () -> Unit,
+    updateState: UpdateState,
+    onUpdateState: (UpdateState) -> Unit,
+    updateDismissed: Boolean,
+    onDismissUpdate: () -> Unit,
+    ctx: android.content.Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+) {
+    val p = LocalPalette.current
 
     BackHandler(enabled = logOpen || tab != AppTab.Today) {
         if (logOpen) {
             vm.discardMeal()
-            logStartMode = null
-            logOpen = false
+            onCloseLog()
         } else {
-            tab = AppTab.Today
+            onTab(AppTab.Today)
         }
     }
 
@@ -173,7 +211,7 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                 vm,
                 mealNumber = meals.count { it.date == vm.mealDate.toString() } + 1,
                 startMode = logStartMode,
-                onClose = { logStartMode = null; logOpen = false },
+                onClose = onCloseLog,
             )
         } else {
             val wide = isWide()
@@ -187,7 +225,7 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(p.card)
-                                .border(1.5.dp, CarbsColor, RoundedCornerShape(14.dp))
+                                .border(1.5.dp, p.carbs, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -203,22 +241,22 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                                     }
                                     Text(
                                         "Later", color = p.mute, fontSize = 13.sp,
-                                        modifier = Modifier.clickable { updateDismissed = true }.padding(horizontal = 4.dp),
+                                        modifier = Modifier.clickable { onDismissUpdate() }.padding(horizontal = 4.dp),
                                     )
                                     Box(
                                         Modifier.clip(RoundedCornerShape(99.dp)).background(p.btn)
                                             .clickable {
-                                                updateState = UpdateState.Downloading(st.release, 0)
+                                                onUpdateState(UpdateState.Downloading(st.release, 0))
                                                 scope.launch {
                                                     val dl = AppUpdater.downloadApk(ctx, st.release) { pct ->
-                                                        updateState = UpdateState.Downloading(st.release, pct)
+                                                        onUpdateState(UpdateState.Downloading(st.release, pct))
                                                     }
                                                     dl.onSuccess { apk ->
-                                                        updateState = UpdateState.Ready(apk, st.release)
+                                                        onUpdateState(UpdateState.Ready(apk, st.release))
                                                         AppUpdater.installApk(ctx, apk)?.let { vm.message = it }
                                                     }.onFailure { err ->
                                                         vm.message = err.message ?: "Update download failed."
-                                                        updateDismissed = true
+                                                        onDismissUpdate()
                                                     }
                                                 }
                                             }
@@ -226,7 +264,7 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                                     ) { Text("Update", color = p.btnInk, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                                 }
                                 is UpdateState.Downloading -> {
-                                    Text("Downloading v${st.release.version}… ${st.progress}%", color = CarbsColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                    Text("Downloading v${st.release.version}… ${st.progress}%", color = p.carbs, fontSize = 14.sp, modifier = Modifier.weight(1f))
                                 }
                                 is UpdateState.Ready -> {
                                     Text("v${st.release.version} downloaded", color = p.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -257,20 +295,20 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                         when (tab) {
                             AppTab.Today -> HomeScreen(
                                 vm,
-                                onLogMeal = { vm.startNewMeal(); logStartMode = null; logOpen = true },
-                                onLogMode = { mode -> vm.startNewMeal(); logStartMode = mode; logOpen = true },
-                                onEditMeal = { vm.startEdit(it); logStartMode = null; logOpen = true },
-                                onTrends = { tab = AppTab.Trends },
-                                onSettings = { tab = AppTab.Me },
+                                onLogMeal = { onOpenLog(null) },
+                                onLogMode = { mode -> onOpenLog(mode) },
+                                onEditMeal = onEditMeal,
+                                onTrends = { onTab(AppTab.Trends) },
+                                onSettings = { onTab(AppTab.Me) },
                             )
                             AppTab.Trends -> TrendsScreen(
                                 vm,
-                                onBack = { tab = AppTab.Today },
-                                onOpenDay = { vm.goToDay(it); tab = AppTab.Today },
+                                onBack = { onTab(AppTab.Today) },
+                                onOpenDay = { vm.goToDay(it); onTab(AppTab.Today) },
                             )
                             AppTab.Me -> SettingsScreen(
                                 vm,
-                                onBack = { tab = AppTab.Today },
+                                onBack = { onTab(AppTab.Today) },
                             )
                         }
                     }
@@ -282,7 +320,7 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                     // NavigationRail on unfolded / wide screens
                     Row(Modifier.fillMaxHeight()) {
                         Column(
-                            Modifier.width(76.dp).fillMaxHeight().background(TabBarBg)
+                            Modifier.width(76.dp).fillMaxHeight().background(p.panel)
                                 .statusBarsPadding().navigationBarsPadding().padding(vertical = 16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceBetween,
@@ -291,34 +329,34 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                TabNavItem("Today", Icons.Outlined.Today, tab == AppTab.Today) { tab = AppTab.Today }
-                                TabNavItem("Trends", Icons.Outlined.BarChart, tab == AppTab.Trends) { tab = AppTab.Trends }
-                                TabNavItem("Me", Icons.Outlined.Person, tab == AppTab.Me) { tab = AppTab.Me }
+                                TabNavItem("Today", Icons.Outlined.Today, tab == AppTab.Today) { onTab(AppTab.Today) }
+                                TabNavItem("Trends", Icons.Outlined.BarChart, tab == AppTab.Trends) { onTab(AppTab.Trends) }
+                                TabNavItem("Me", Icons.Outlined.Person, tab == AppTab.Me) { onTab(AppTab.Me) }
                             }
                             Box(
                                 Modifier.size(48.dp).clip(CircleShape).background(p.btn)
-                                    .clickable { vm.startNewMeal(); logStartMode = null; logOpen = true },
+                                    .clickable { onOpenLog(null) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(Icons.Filled.Add, "Add meal", tint = p.btnInk, modifier = Modifier.size(26.dp))
                             }
                         }
-                        Box(Modifier.width(1.5.dp).fillMaxHeight().background(TabBarLine))
+                        Box(Modifier.width(2.dp).fillMaxHeight().background(p.ledge1))
                     }
                     tabContent(Modifier.weight(1f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     tabContent(Modifier.weight(1f).fillMaxWidth())
-                    Box(Modifier.fillMaxWidth().height(1.5.dp).background(TabBarLine))
+                    app.macrolog.ui.ChalkLedge()
                     Row(
-                        Modifier.fillMaxWidth().background(TabBarBg).navigationBarsPadding().height(68.dp),
+                        Modifier.fillMaxWidth().background(p.panel).navigationBarsPadding().height(68.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TabNavItem("Today", Icons.Outlined.Today, tab == AppTab.Today, Modifier.weight(1f)) { tab = AppTab.Today }
-                        TabNavItem("Trends", Icons.Outlined.BarChart, tab == AppTab.Trends, Modifier.weight(1f)) { tab = AppTab.Trends }
-                        TabNavItem("Me", Icons.Outlined.Person, tab == AppTab.Me, Modifier.weight(1f)) { tab = AppTab.Me }
+                        TabNavItem("Today", Icons.Outlined.Today, tab == AppTab.Today, Modifier.weight(1f)) { onTab(AppTab.Today) }
+                        TabNavItem("Trends", Icons.Outlined.BarChart, tab == AppTab.Trends, Modifier.weight(1f)) { onTab(AppTab.Trends) }
+                        TabNavItem("Me", Icons.Outlined.Person, tab == AppTab.Me, Modifier.weight(1f)) { onTab(AppTab.Me) }
                     }
                 }
             }
@@ -335,7 +373,7 @@ private fun TabNavItem(
     onClick: () -> Unit,
 ) {
     val p = LocalPalette.current
-    val tint = if (selected) p.ink else p.mute
+    val tint = if (selected) p.carbs else p.mute
     Column(
         modifier.clickable(onClick = onClick).padding(vertical = 6.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -343,7 +381,7 @@ private fun TabNavItem(
     ) {
         Box(
             Modifier.width(24.dp).height(3.dp).clip(RoundedCornerShape(99.dp))
-                .background(if (selected) CarbsColor else Color.Transparent)
+                .background(if (selected) p.carbs else Color.Transparent)
         )
         Spacer(Modifier.height(4.dp))
         Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))

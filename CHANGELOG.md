@@ -91,6 +91,16 @@
 - Sanitized downloaded APK filenames in `AppUpdater.kt`, validated imported SVG drawings against active tags/event handlers in `Backup.kt`, verified protected broadcast actions in `RescheduleReceiver`, configured `ignoreUnknownKeys` on `MacroViewModel` JSON parsing, guarded the share chooser intent in `ShareSummary.kt`, and cleaned obsolete SDK checks & unused code in `Reminders.kt` / `GeminiClient.kt`.
 - Bumped `versionCode = 10`, `versionName = "1.0.9"`.
 
+## v1.1.0: Chalked style overhaul, 16 themes, OLED Black & Chalk Figures
+- Bundled Chalked's exact fonts (`Caveat Brush` + `Schoolbell`) from `LimitlessWick/Chalked`.
+- Overhauled `ui/Theme.kt` with **16 Chalked themes** (`Classic Green`, `Midnight`, `Slate`, `Barn`, `Neon`, `Whiteboard`, `Kraft`, `Ironman`, `Thor`, `Hulk`, `Spidey`, `Viking`, `Panther`, `Sovereign`, `Samurai`, `Christmas`), themed radial glow board lighting, and **OLED Black** mode.
+- Added `ui/ChalkFigure.kt` with 4 reactive hand-drawn chalk figure styles (**Lifter**, **Buff**, **Buddy**, **Emblem**) that switch poses on Training vs. Rest days.
+- Overhauled `ui/Components.kt` with dashed chalk cards, `ChalkLedge`, `ChalkUnderlineTitle`, `MacroPill`, and `HeroSummaryCard` (remaining kcal hero readout + reactive chalk figure + progress bar + 3-column macro pills).
+- Defaulted new installs to photo-first meal thumbnails (`illustrate = false`) with the **Photo / Chalk** toggle kept inside **Me**.
+- Added **Theme & Figure** picker section in `SettingsScreen.kt` for live board switching, OLED Black, figure style, and meal thumbnail mode.
+- Updated `ChalkbitesWidget.kt` and `ShareSummary.kt` to automatically match the active Chalked theme (and OLED Black on the widget).
+- Bumped `versionCode = 11`, `versionName = "1.1.0"`.
+
 
 
 

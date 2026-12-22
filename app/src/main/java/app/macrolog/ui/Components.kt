@@ -25,15 +25,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -42,18 +45,198 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
+/** Chalked-style dashed card surface. */
 @Composable
 fun SoftCard(modifier: Modifier = Modifier, padding: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = p.card,
-        border = BorderStroke(1.5.dp, p.line),
-    ) { Column(Modifier.padding(padding), content = content) }
+    val radius = 16.dp
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(radius))
+            .background(p.card)
+            .drawBehind {
+                val strokePx = 1.5.dp.toPx()
+                val dash = PathEffect.dashPathEffect(floatArrayOf(10f * density, 6f * density), 0f)
+                drawRoundRect(
+                    color = p.line,
+                    topLeft = Offset(strokePx / 2, strokePx / 2),
+                    size = Size(size.width - strokePx, size.height - strokePx),
+                    cornerRadius = CornerRadius(radius.toPx(), radius.toPx()),
+                    style = Stroke(width = strokePx, pathEffect = dash),
+                )
+            },
+    ) {
+        Column(Modifier.padding(padding), content = content)
+    }
+}
+
+/** Signature angled chalk underline for major headings. */
+@Composable
+fun ChalkUnderlineTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 30.sp,
+) {
+    val p = LocalPalette.current
+    Column(modifier) {
+        Text(
+            text = text,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+            fontFamily = ChalkTitleFont,
+            color = p.ink,
+        )
+        Box(
+            Modifier
+                .padding(top = 1.dp)
+                .width((text.length * 10).coerceIn(36, 120).dp)
+                .height(3.dp)
+                .clip(CircleShape)
+                .background(p.carbs)
+        )
+    }
+}
+
+/** Chalked's wooden chalk ledge divider. */
+@Composable
+fun ChalkLedge(modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(5.dp)
+            .background(Brush.verticalGradient(listOf(p.ledge1, p.ledge2)))
+    )
+}
+
+/** Compact colored macro pill with dashed chalk border and inner progress bar. */
+@Composable
+fun MacroPill(
+    label: String,
+    value: Double,
+    goal: Int,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalPalette.current
+    val frac = if (goal > 0) (value / goal).toFloat().coerceIn(0f, 1f) else 0f
+    val pct = (frac * 100f).roundToInt()
+    val radius = 13.dp
+    Column(
+        modifier
+            .clip(RoundedCornerShape(radius))
+            .background(p.ink.copy(alpha = if (p.isLight) 0.05f else 0.06f))
+            .drawBehind {
+                val strokePx = 1.4.dp.toPx()
+                val dash = PathEffect.dashPathEffect(floatArrayOf(7f * density, 4f * density), 0f)
+                drawRoundRect(
+                    color = color.copy(alpha = 0.85f),
+                    topLeft = Offset(strokePx / 2, strokePx / 2),
+                    size = Size(size.width - strokePx, size.height - strokePx),
+                    cornerRadius = CornerRadius(radius.toPx(), radius.toPx()),
+                    style = Stroke(width = strokePx, pathEffect = dash),
+                )
+            }
+            .padding(horizontal = 9.dp, vertical = 8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
+            Text("$pct%", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
+        }
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${value.toInt()}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.ink)
+            Text("/${goal}g", fontSize = 11.sp, color = p.mute, modifier = Modifier.padding(bottom = 1.dp))
+        }
+        Spacer(Modifier.height(5.dp))
+        Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(p.soft)) {
+            Box(Modifier.fillMaxWidth(frac).height(5.dp).clip(CircleShape).background(color))
+        }
+    }
+}
+
+/** Hero remaining-calories card with reactive chalk figure, progress bar, and 3-column macro pills. */
+@Composable
+fun HeroSummaryCard(
+    eatenKcal: Double,
+    goalKcal: Int,
+    protein: Double,
+    goalProtein: Int,
+    carbs: Double,
+    goalCarbs: Int,
+    fat: Double,
+    goalFat: Int,
+    training: Boolean,
+    onToggleDay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalPalette.current
+    val figureStyle = LocalFigureStyle.current
+    val left = goalKcal - eatenKcal.toInt()
+    val frac = if (goalKcal > 0) (eatenKcal / goalKcal).toFloat().coerceIn(0f, 1f) else 0f
+    val pct = (frac * 100f).roundToInt()
+    val accent = if (left < 0) DangerColor else if (training) p.carbs else p.protein
+
+    SoftCard(modifier = modifier, padding = 16.dp) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("REMAINING TODAY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.mute)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        "%,d".format(if (left >= 0) left else -left),
+                        fontSize = 38.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = ChalkTitleFont,
+                        color = if (left >= 0) p.ink else DangerColor,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (left >= 0) "left" else "over",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = ChalkTitleFont,
+                        color = accent,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
+                Text(
+                    "%,d / %,d kcal · $pct%".format(eatenKcal.toInt(), goalKcal),
+                    fontSize = 13.sp,
+                    color = p.mute,
+                )
+            }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(p.soft)
+                    .clickable(onClick = onToggleDay)
+                    .padding(6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ChalkFigure(style = figureStyle, training = training, size = 56.dp)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(p.soft)) {
+            Box(Modifier.fillMaxWidth(frac).height(10.dp).clip(CircleShape).background(accent))
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MacroPill("Protein", protein, goalProtein, p.protein, Modifier.weight(1f))
+            MacroPill("Carbs", carbs, goalCarbs, p.carbs, Modifier.weight(1f))
+            MacroPill("Fat", fat, goalFat, p.fat, Modifier.weight(1f))
+        }
+    }
 }
 
 @Composable
@@ -93,7 +276,7 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect:
             Box(
                 Modifier
                     .clip(CircleShape)
-                    .background(if (on) p.card else Color.Transparent)
+                    .background(if (on) p.btn else Color.Transparent)
                     .clickable { onSelect(o) }
                     .heightIn(min = 36.dp)
                     .padding(horizontal = 13.dp, vertical = 8.dp),
@@ -102,7 +285,7 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect:
                 Text(
                     label(o), fontSize = 14.sp,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (on) p.ink else p.mute,
+                    color = if (on) p.btnInk else p.mute,
                 )
             }
         }
@@ -115,11 +298,11 @@ fun ContextChip(text: String, on: Boolean, onClick: () -> Unit) {
     Text(
         (if (on) "✓ " else "+ ") + text,
         fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        color = if (on) p.card else p.ink,
+        color = if (on) p.btnInk else p.ink,
         modifier = Modifier
             .clip(CircleShape)
-            .background(if (on) p.ink else Color.Transparent)
-            .border(1.dp, if (on) p.ink else p.line, CircleShape)
+            .background(if (on) p.btn else Color.Transparent)
+            .border(1.dp, if (on) p.btn else p.line, CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     )
@@ -130,21 +313,21 @@ fun PrimaryButton(text: String, enabled: Boolean = true, modifier: Modifier = Mo
     val p = LocalPalette.current
     Button(
         onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 44.dp),
-        shape = CircleShape,
+        shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = p.btn, contentColor = p.btnInk,
             disabledContainerColor = p.btn.copy(alpha = .35f), disabledContentColor = p.btnInk.copy(alpha = .8f),
         ),
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
-    ) { Text(text, fontSize = 17.sp) }
+    ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
 fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
     OutlinedButton(
-        onClick = onClick, modifier = modifier.heightIn(min = 44.dp), shape = CircleShape,
-        border = BorderStroke(1.dp, p.line),
+        onClick = onClick, modifier = modifier.heightIn(min = 44.dp), shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.2.dp, p.line),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
     ) { Text(text, fontSize = 17.sp, color = p.ink) }
 }
@@ -159,8 +342,8 @@ fun MacroBar(label: String, value: Double, goal: Int, color: Color) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Dot(color); Spacer(Modifier.width(8.dp))
-            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Text("${value.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.ink, modifier = Modifier.weight(1f))
+            Text("${value.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink)
             Text(" / $goal g", color = p.mute, fontSize = 14.sp)
         }
         Spacer(Modifier.height(6.dp))
@@ -182,7 +365,7 @@ fun CalorieRing(value: Double, goal: Int, modifier: Modifier = Modifier) {
             val arcSize = Size(size.width - stroke, size.height - stroke)
             drawArc(p.soft, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
             drawArc(
-                if (over) FatColor else p.ink, -90f, 360f * frac, false, Offset(inset, inset), arcSize,
+                if (over) DangerColor else p.btn, -90f, 360f * frac, false, Offset(inset, inset), arcSize,
                 style = Stroke(stroke, cap = StrokeCap.Round),
             )
         }
@@ -192,7 +375,7 @@ fun CalorieRing(value: Double, goal: Int, modifier: Modifier = Modifier) {
             val left = goal - value.toInt()
             Text(
                 if (left >= 0) "%,d left".format(left) else "%,d over".format(-left),
-                fontSize = 12.sp, color = if (left >= 0) p.mute else FatColor,
+                fontSize = 12.sp, color = if (left >= 0) p.mute else DangerColor,
             )
         }
     }
@@ -227,4 +410,3 @@ private val TIME_12H: java.time.format.DateTimeFormatter =
 /** Formats a stored HH:mm string as 12-hour time (e.g. "2:00 PM"). */
 fun formatTime12h(hhmm: String): String =
     runCatching { java.time.LocalTime.parse(hhmm).format(TIME_12H) }.getOrDefault(hhmm)
-

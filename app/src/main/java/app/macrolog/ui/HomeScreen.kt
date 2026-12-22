@@ -159,7 +159,7 @@ fun HomeScreen(
     ) { pad ->
         val header: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(dayName(day), fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink, modifier = Modifier.weight(1f))
+                    ChalkUnderlineTitle(dayName(day), Modifier.weight(1f), fontSize = 30.sp)
                     IconButton(onClick = { vm.shiftDay(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day", tint = p.mute) }
                     Text(
                         day.format(DAY_FMT), color = p.mute, fontSize = 14.sp,
@@ -169,11 +169,11 @@ fun HomeScreen(
                 }
         }
         val dayRow: @Composable () -> Unit = {
+                val accent = if (plan.training) p.carbs else p.protein
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                     Row(
                         Modifier.clip(CircleShape)
-                            .background(if (plan.training) p.ink else Color.Transparent)
-                            .border(1.5.dp, if (plan.training) p.ink else p.line, CircleShape)
+                            .background(accent)
                             .clickable {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.toggleTraining()
@@ -182,25 +182,27 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        val ink = if (plan.training) p.btnInk else p.ink
-                        Icon(if (plan.training) Icons.Outlined.FitnessCenter else Icons.Outlined.SelfImprovement, null, tint = ink, modifier = Modifier.size(16.dp))
-                        Text(if (plan.training) "Training day" else "Rest day", color = ink, fontSize = 15.sp)
+                        Icon(if (plan.training) Icons.Outlined.FitnessCenter else Icons.Outlined.SelfImprovement, null, tint = p.btnInk, modifier = Modifier.size(16.dp))
+                        Text(if (plan.training) "Training day" else "Rest day", color = p.btnInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
         }
         val summary: @Composable () -> Unit = {
-                SoftCard(padding = 20.dp) {
-                    Column(
-                        Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        CalorieRing(totals.kcal, plan.goals.kcal)
-                        MacroBar("Protein", totals.protein, plan.goals.protein, ProteinColor)
-                        MacroBar("Carbs", totals.carbs, plan.goals.carbs, CarbsColor)
-                        MacroBar("Fat", totals.fat, plan.goals.fat, FatColor)
-                    }
-                }
+                HeroSummaryCard(
+                    eatenKcal = totals.kcal,
+                    goalKcal = plan.goals.kcal,
+                    protein = totals.protein,
+                    goalProtein = plan.goals.protein,
+                    carbs = totals.carbs,
+                    goalCarbs = plan.goals.carbs,
+                    fat = totals.fat,
+                    goalFat = plan.goals.fat,
+                    training = plan.training,
+                    onToggleDay = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        vm.toggleTraining()
+                    },
+                )
         }
         val mealsHeader: @Composable () -> Unit = {
                 Row(Modifier.padding(start = 4.dp, top = 6.dp), verticalAlignment = Alignment.Bottom) {
@@ -246,7 +248,7 @@ fun HomeScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                         SoftCard(Modifier.weight(1f), padding = 10.dp) {
                             Text("Eaten today", fontSize = 12.sp, color = p.mute)
-                            Text("${totals.kcal} kcal", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.ink)
+                            Text("${totals.kcal.toInt()} kcal", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.ink)
                         }
                         SoftCard(Modifier.weight(1f), padding = 10.dp) {
                             Text("Gemini AI", fontSize = 12.sp, color = p.mute)
@@ -254,7 +256,7 @@ fun HomeScreen(
                                 vm.geminiStatus ?: if (settings.apiKey.isBlank()) "Add key in Me" else "Ready",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (vm.geminiTestOk == true) Color(0xFF8BC497) else if (vm.geminiTestOk == false) FatColor else CarbsColor,
+                                color = if (vm.geminiTestOk == true) Color(0xFF8BC497) else if (vm.geminiTestOk == false) p.fat else p.carbs,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

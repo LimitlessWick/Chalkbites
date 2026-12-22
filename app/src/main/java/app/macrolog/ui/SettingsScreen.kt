@@ -80,6 +80,7 @@ import app.macrolog.data.DEFAULT_MODEL
 internal val WEEKDAYS = listOf("M", "T", "W", "T", "F", "S", "S")
 internal val WEEKDAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
     val p = LocalPalette.current
@@ -130,7 +131,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
     val backupFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(vm::exportBackup) }
     val csvFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri -> uri?.let(vm::exportCsv) }
     val restoreFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importBackup) }
-    var illustrate by rememberSaveable { mutableStateOf(true) }
+    var illustrate by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var health by remember { mutableStateOf<HealthState?>(null) }
     var readsAllowed by remember { mutableStateOf(false) }
@@ -164,7 +165,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Me", fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink)
+                ChalkUnderlineTitle("Me", fontSize = 30.sp)
             }
 
             val goalsCard: @Composable () -> Unit = {
@@ -454,13 +455,75 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                 }
             }
             }
+            val themeCard: @Composable () -> Unit = {
+            SoftCard {
+                CardTitle("Chalked themes")
+                Text("Switch boards anytime — updates the app, widget, and share card.", fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(bottom = 10.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CHALK_THEMES.forEach { t ->
+                        val active = s.themeId == t.id
+                        Row(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(if (active) p.btn else p.soft)
+                                .border(1.5.dp, if (active) p.btn else p.line, CircleShape)
+                                .clickable { vm.saveSettings(s.copy(themeId = t.id), quiet = true) }
+                                .padding(horizontal = 11.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(t.board)
+                                    .border(2.dp, t.yellow, CircleShape)
+                            )
+                            Text(t.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (active) p.btnInk else p.ink)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    "OLED Black",
+                    "Pure black board background while keeping each theme's glow.",
+                    s.oledBlack,
+                ) { vm.saveSettings(s.copy(oledBlack = it), quiet = true) }
+                Spacer(Modifier.height(14.dp))
+                CardTitle("Chalk figure")
+                Text("Tap the figure on Today to flip Training / Rest day poses.", fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(bottom = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    FIGURE_STYLES.forEach { (id, label) ->
+                        val active = s.figureStyle == id
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                .background(if (active) p.chip else p.soft)
+                                .border(1.5.dp, if (active) p.carbs else p.line, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                .clickable { vm.saveSettings(s.copy(figureStyle = id), quiet = true) }
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            ChalkFigure(style = id, training = true, size = 34.dp)
+                            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) p.carbs else p.ink)
+                        }
+                    }
+                }
+            }
+            }
             var selectedSection by rememberSaveable { mutableStateOf<String?>(null) }
             val activeGymDays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
                 .filterIndexed { i, _ -> schedule.getOrNull(i) == '1' }
                 .joinToString(", ")
                 .ifBlank { "None" }
             val activeReminders = reminders.filter { it.on }.joinToString(", ") { reminderLabel(it.type) }.ifBlank { "Off" }
+            val currentTheme = themeById(s.themeId)
             val menuItems = listOf(
+                Triple("theme", "Theme & Figure", "${currentTheme.name}${if (s.oledBlack) " · OLED" else ""} · ${FIGURE_STYLES.firstOrNull { it.first == s.figureStyle }?.second ?: "Lifter"}"),
                 Triple("gemini", "Gemini AI", if (key.isBlank()) "Tap to add API key" else "$model · ${vm.geminiStatus ?: "Ready"}"),
                 Triple("goals", "Goals", "Rest ${kcal} · Training ${tKcal} kcal"),
                 Triple("gym", "Gym days", "$activeGymDays${if (detect) " · workouts count too" else ""}"),
@@ -472,7 +535,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                 SoftCard(padding = 6.dp) {
                     Column {
                         menuItems.forEachIndexed { idx, (id, title, sub) ->
-                            val isSel = isWide() && (selectedSection ?: "gemini") == id
+                            val isSel = isWide() && (selectedSection ?: "theme") == id
                             Row(
                                 Modifier.fillMaxWidth()
                                     .clickable { selectedSection = id }
@@ -480,7 +543,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (isSel) CarbsColor else p.ink)
+                                    Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (isSel) p.carbs else p.ink)
                                     Text(sub, fontSize = 13.sp, color = p.mute, maxLines = 1)
                                 }
                                 Text("›", fontSize = 22.sp, color = p.mute)
@@ -495,7 +558,8 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
             val detailContent: @Composable (String) -> Unit = { section ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (section) {
-                        "gemini" -> { apiCard(); drawingsCard() }
+                        "theme" -> { themeCard(); drawingsCard() }
+                        "gemini" -> apiCard()
                         "goals" -> goalsCard()
                         "gym" -> { trainingCard(); burnedCard() }
                         "reminders" -> remindersCard()
@@ -509,7 +573,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(0.42f)) { menuList() }
                     Column(Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        detailContent(selectedSection ?: "gemini")
+                        detailContent(selectedSection ?: "theme")
                     }
                 }
             } else if (selectedSection == null) {
