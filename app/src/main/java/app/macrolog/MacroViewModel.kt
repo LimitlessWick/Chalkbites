@@ -803,7 +803,7 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
         message = "Logged $label · $kcal kcal"
     }
 
-    fun copyYesterday() = viewModelScope.launch {
+    fun copyYesterday(onCopied: (List<Meal>) -> Unit = {}) = viewModelScope.launch {
         val targetDate = day.value
         val sourceMeals = dao.forDateOnce(targetDate.minusDays(1).toString())
         if (sourceMeals.isEmpty()) {
@@ -816,7 +816,7 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
         }
         pushToHealth(inserted)
         refreshWidget()
-        message = "Copied ${inserted.size} meal${if (inserted.size == 1) "" else "s"} from yesterday"
+        onCopied(inserted)
     }
 
     fun duplicateToToday(meal: Meal) = viewModelScope.launch {

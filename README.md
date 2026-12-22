@@ -1,108 +1,62 @@
 # Chalkbites (Android)
 
-**Building with Antigravity?** Start with `ANTIGRAVITY.md`: setup, first build, the redesign in `docs/REDESIGN.md`, and a signed APK.
+A personal macro counter on a chalkboard. Snap or pick a photo of a meal, speak or type a description with quick context chips (*Homemade, Olive oil, Half portion…*), and **Gemini AI** estimates calories, protein, carbs, and fat per item. Edit anything, choose the portion you ate, and log it to your day.
 
-A personal macro counter on a chalkboard. Snap or pick a photo of a meal, add a description and quick context
-(Homemade, Olive oil, Half portion…), and Claude estimates calories, protein, carbs and fat per item.
-Edit anything, choose the portion you ate, and add it to your day.
+Each photo can also be redrawn by Gemini AI as a colored-chalk SVG drawing on the board (toggle under **Me › Gemini AI › Show photos as chalk drawings**).
 
-Each photo is redrawn by Claude as a colored-chalk drawing on the board, and that drawing is what the app shows. The real photo is still what's used for the estimate.
-Turn it off under Settings › Show photos as illustrations.
+**Health Connect & Chalked sync:** connect Health Connect under **Me › Health Connect** to write logged meals as nutrition records and read workouts, active calories burned, and weight. Any workout logged by **Chalked** automatically switches that day to **Training day** goals. For *planned* schedule swaps before a workout happens, see [`docs/CHALKED_SYNC.md`](docs/CHALKED_SYNC.md).
 
-**Health Connect:** in Settings, tap **Connect** under Health Connect and allow access. Every
-meal you log is then written to Health Connect as a nutrition record (name, meal type, time, calories,
-protein, carbs, fat), and your existing meals are synced once. Deleting a meal removes its record;
-Undo puts it back. Reading calories burned, workouts and weight is optional. On Android 13 and below, install the Health Connect app from the Play Store first.
+**Tech stack:** Kotlin · Jetpack Compose · Room (local meals) · DataStore (goals, chips & API key) · OkHttp → Google Gemini API (`gemini-3.5-flash-lite` / `gemini-3.8-flash`) · Health Connect · Glance widget · GitHub Actions auto-releases.
 
-Kotlin + Jetpack Compose · Room (meals on the device) · DataStore (goals and key) · OkHttp → Claude API.
+## Download & auto-updates
 
-## Run it (Antigravity or Android Studio)
+- Latest signed APK: **[Releases](https://github.com/LimitlessWick/Chalkbites/releases/latest)**
+- Updates install in place from inside the app via **Me › Backup & more › Check for updates** (or the quiet launch banner when a new version is published).
+- Pushing any `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to build, sign, verify, and attach the APK automatically.
 
-From a terminal with the Android SDK installed (`ANDROID_HOME` set): `./gradlew assembleDebug`, then
-`adb install -r app/build/outputs/apk/debug/app-debug.apk`. Or open the folder in Android Studio and press Run.
+## Setup
 
-## Run it in Android Studio
-
-1. Install Android Studio (any recent version) and open this folder with **File › Open**.
-2. Let Gradle sync. If Studio offers to update the Android Gradle Plugin or Kotlin, accepting is fine.
-3. Plug in your phone with USB debugging on (or start an emulator) and press **Run**.
-4. In the app, tap the gear icon, paste your Claude API key and set your daily goals.
-
-Get an API key at https://console.anthropic.com → API Keys (needs billing set up). Each estimate is
-one Messages API call with your photo(s), billed to that key.
+1. Install the latest signed APK from GitHub Releases.
+2. Open **Chalkbites** and paste your **Google Gemini API key** from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (supports both new `AQ.` auth keys and restricted `AIza` keys; sent via the `x-goog-api-key` header).
+3. Tap **Test & save** to verify the key and model immediately.
+4. Set your rest-day and training-day goals (or use **Calculate my goals**).
 
 ## Features
 
-- **Log a meal** from photos and a description; Claude estimates each item, redraws the photo in chalk.
-- **Edit any meal**: tap it on the home screen to change items, portion, time or type, or re-estimate.
-- **Barcode scanning**: the scan button (on the photo or under the items) reads a packaged food's barcode with
-  Google's scanner and adds one serving from Open Food Facts. Needs Google Play services; no camera permission.
-- **Favorites and quick add**: tap the star while logging to save a meal. The lightning button on the home
-  screen re-logs a favorite or any meal from the last two weeks in one tap.
-- **Training and rest days**: separate goals for each. Pick your usual gym days in Settings, switch any day
-  on the home screen, and optionally count any workout in Health Connect (e.g. from your gym tracker) as a
-  training day.
-- **Calories burned**: with Health Connect read access, active calories burned can be added to the day's
-  goal (off, half or all; the extra goes to carbs).
-- **Trends**: week or month of calories against each day's goal, average macros, days on target, your
-  logging streak, and your weight from Health Connect.
-- **What should I eat?**: a button under today's rings asks Claude for meals that fit what's left of your
-  calories and macros, using your favorites and anything you type ("I have eggs and rice"). Log one in a tap.
-- **Goal calculator**: Settings › Calculate my goals works out rest- and training-day targets from your age,
-  height, weight (filled in from Health Connect if available), activity, aim and protein per lb
-  (Mifflin-St Jeor; never below 1,200 kcal).
-- **Meal reminders**: optional nudges for breakfast, lunch and dinner at times you pick, sent only if that
-  meal isn't logged yet. Tapping one opens straight to logging.
-- **First-run setup**: a short welcome flow for the API key, goals, gym days, Health Connect and reminders.
-- **Backup and restore**: Settings › Backup saves meals, favorites, drawings and settings to a JSON file you
-  can keep anywhere and restore on a new phone (photos and the API key are left out). Also exports CSV.
-- **Swipe to delete**: swipe a meal left to delete it, with Undo.
-- **Nutrition label scan**: the label button (on the photo, under the meal, or "+ Label" in the item list)
-  takes or picks a photo of a nutrition facts label. Claude reads the per-serving numbers and adds the food
-  as an item; change the grams to match what you ate. The label photo isn't kept.
-- **Weekly check-in**: at the top of Trends, Claude reviews your last week (calories and protein against each
-  day's goal, training days, workouts, weigh-ins) and gives wins, focus points and, only when the data
-  supports it, suggested new goals you can apply in one tap (kept within 10% and never under 1,200 kcal).
-  An optional Sunday reminder (Settings › Meal reminders) opens it.
-- **Foldable friendly**: on an unfolded foldable, a tablet or in landscape, screens switch to two panes
-  (today's numbers beside the meal list; the photo beside the form, like the original design; charts side by
-  side; Settings in two columns). Half-folded like a book, the split sits on the hinge. Half-folded in
-  tabletop mode, the meal picture or today's rings sit above the hinge and the form or list below it.
-  Folding or unfolding mid-meal keeps everything you've entered.
-- **Home screen widget**: today's calories and macros on your home screen. Long-press the home screen ›
-  Widgets › Chalkbites.
+- **3-tab redesign:** **Today**, **Trends**, and **Me** (bottom bar on phone; `NavigationRail` + non-scrolling **Today** two-pane layout on unfolded foldables).
+- **Direct `+` Add sheet:** **Snap a photo** (auto-estimates with Gemini AI), **Scan barcode**, **Describe it** (with **Speak** voice dictation), **Favorites & live history search**, **+ Quick macros**, **Copy yesterday**, and **What should I eat?**.
+- **Edit any meal:** tap a row to adjust items (collapsible editor), grams (auto-scales macros), portion (`½×`, `1×`, `1½×`, `2×`), 12-hour AM/PM time, meal type, **Copy to today**, or swipe left to delete with Undo.
+- **Nutrition label scan:** Gemini AI reads per-serving macros straight off a package label photo.
+- **Trends & shareable summary:** Week/Month charts, streak, on-target count, Gemini **Weekly check-in**, weight trend from Health Connect, and one-tap **Share** chalkboard PNG summary card.
+- **Custom quick-context chips:** edit, add, or reset chips under **Me › Backup & more**.
+- **App shortcuts:** long-press the **CB Monogram** home-screen icon for **Snap meal** or **Scan barcode**.
+- **Home-screen widget:** today's calories and macros with a quick **`+ Snap`** button.
+- **Backup & restore:** export/restore JSON (meals, favorites, drawings, settings; API key excluded) or export CSV.
 
 ## Where things are
 
 | File | What it does |
 | --- | --- |
-| `ai/ClaudeClient.kt` | Builds the request (photos + prompt), calls `api.anthropic.com/v1/messages`, parses the JSON estimate |
-| `ai/ClaudeClient.kt` → `illustrationPrompt` | The house style for the generated illustrations. Edit colors and rules here |
-| `MacroViewModel.kt` | Day selection, composer state, estimate editing, saving meals |
-| `data/Meal.kt` | Room database: one row per logged meal, items stored as JSON |
-| `data/HealthSync.kt` | Writes meals to Health Connect; reads calories burned, workouts and weight |
-| `data/DayPlan.kt` | Works out each day's goals: training or rest, plus calories burned |
-| `data/FoodLookup.kt` | Barcode lookup in Open Food Facts |
-| `data/GoalCalculator.kt` | Goal calculator math |
-| `data/Reminders.kt` | Meal reminder alarms and notifications |
-| `data/Backup.kt` | Backup, restore and CSV export |
-| `ui/Adaptive.kt` | Foldable postures and the two-pane / top-bottom layouts |
-| `ui/OnboardingScreen.kt` | First-run setup |
-| `ui/TrendsScreen.kt` | Charts, averages, streak, weight |
-| `widget/ChalkbitesWidget.kt` | The home screen widget |
-| `PrivacyActivity.kt` | The "how we use your data" screen Health Connect requires |
-| `data/Settings.kt` | API key, model and daily goals |
-| `data/Photos.kt` | Copies photos into app storage, upright and resized to 1280 px |
-| `ui/HomeScreen.kt` | Calorie ring, macro bars, day switcher, meal list (delete with Undo) |
-| `ui/LogMealScreen.kt` | The photo + description composer and the editable estimate |
-| `ui/SettingsScreen.kt` | Goals and API settings |
+| `ai/GeminiClient.kt` | Calls Google Gemini `generateContent` (`x-goog-api-key`), parses estimates, labels, suggestions, check-ins, and chalk SVG drawings |
+| `MacroViewModel.kt` | Day plan, composer, auto-estimate, search, quick macros, copy helpers, Gemini connection test |
+| `data/Meal.kt` | Room database (meals, favorites, search queries) |
+| `data/Settings.kt` | DataStore prefs: Gemini key/model (`gemini-3.5-flash-lite` default), goals, schedule, custom `contextTags`, reminders, backup date |
+| `data/AppUpdater.kt` | GitHub Releases checker, APK downloader, and `FileProvider` in-place installer |
+| `data/DayPlanSyncReceiver.kt` | Broadcast bridge (`app.macrolog.SET_DAY_PLAN`) for planned training/rest swaps from Chalked |
+| `data/HealthSync.kt` | Health Connect nutrition writes and workout/calories/weight reads |
+| `ui/HomeScreen.kt` | **Today** tab, ring, macro bars, meal list, Add sheet, Quick macros, search |
+| `ui/LogMealScreen.kt` | Camera, barcode, label, voice dictation, collapsible item editor, Copy to today |
+| `ui/TrendsScreen.kt` & `ui/ShareSummary.kt` | Charts, Weekly check-in, goal reason, shareable `1080×1080` chalk PNG |
+| `ui/SettingsScreen.kt` | Compact 6-row **Me** menu (focused sub-screens on phone, two-pane unfolded) |
+| `widget/ChalkbitesWidget.kt` | Home-screen Glance widget with quick **`+ Snap`** button |
 
-To change how Claude estimates (e.g. add new quick-context chips), edit `CONTEXT_TAGS` in
-`MacroViewModel.kt` and the prompt in `ClaudeClient.kt`.
+## Building locally
 
-## Notes
+With JDK 17+ and Android SDK (`ANDROID_HOME` or `local.properties`):
 
-- The key is kept in the app's private storage and sent only to api.anthropic.com. That's fine for an
-  app on your own phone; don't ship it to other people this way. They'd need their own key, or a small
-  backend that holds yours.
-- Meals and photos stay on the phone. Uninstalling the app deletes them.
+```bash
+./gradlew assembleDebug
+./gradlew assembleRelease   # reads gitignored keystore.properties if present
+```
+
+Never commit your Gemini API key, `chalkbites-release.jks`, or `keystore.properties`.

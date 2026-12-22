@@ -7,6 +7,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -32,6 +34,7 @@ import app.macrolog.MainActivity
 import app.macrolog.data.AppDb
 import app.macrolog.data.DayTotal
 import app.macrolog.data.Goals
+import app.macrolog.data.Reminders
 import app.macrolog.data.SettingsRepo
 import app.macrolog.data.planFor
 import kotlinx.coroutines.flow.first
@@ -44,6 +47,7 @@ private val Track = Color(0xFF305241)
 private val Protein = Color(0xFF8EC5FF)
 private val Carbs = Color(0xFFFFDF7E)
 private val Fat = Color(0xFFFF9C88)
+private val OpenParam = ActionParameters.Key<String>(Reminders.EXTRA_OPEN)
 
 /** Home screen widget: today's calories and macros against today's goals. Tap to open the app. */
 class ChalkbitesWidget : GlanceAppWidget() {
@@ -71,8 +75,20 @@ private fun Content(total: DayTotal?, goals: Goals, training: Boolean) {
             .clickable(actionStartActivity<MainActivity>()),
     ) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Chalkbites", style = TextStyle(color = ColorProvider(Chalk), fontSize = 14.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.defaultWeight())
-            Text(if (training) "Training day" else "Rest day", style = TextStyle(color = ColorProvider(Mute), fontSize = 12.sp))
+            Text(
+                "Chalkbites · ${if (training) "Training" else "Rest"}",
+                style = TextStyle(color = ColorProvider(Chalk), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                modifier = GlanceModifier.defaultWeight(),
+            )
+            Text(
+                "+ Snap",
+                style = TextStyle(color = ColorProvider(Board), fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                modifier = GlanceModifier
+                    .cornerRadius(99.dp)
+                    .background(Chalk)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .clickable(actionStartActivity<MainActivity>(actionParametersOf(OpenParam to "camera"))),
+            )
         }
         Spacer(GlanceModifier.height(4.dp))
         Row(verticalAlignment = Alignment.Bottom) {

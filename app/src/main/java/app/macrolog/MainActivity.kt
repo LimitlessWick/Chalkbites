@@ -191,7 +191,13 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                         ) {
                             when (st) {
                                 is UpdateState.Available -> {
-                                    Text("Update v${st.release.version} ready", color = p.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Update v${st.release.version} ready", color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        val note = st.release.notes.lineSequence().firstOrNull { it.isNotBlank() }?.take(72)
+                                        if (!note.isNullOrBlank()) {
+                                            Text(note, color = p.mute, fontSize = 12.sp, maxLines = 1)
+                                        }
+                                    }
                                     Text(
                                         "Later", color = p.mute, fontSize = 13.sp,
                                         modifier = Modifier.clickable { updateDismissed = true }.padding(horizontal = 4.dp),

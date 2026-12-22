@@ -18,8 +18,8 @@ Read `README.md` (features and file map) and `docs/REDESIGN.md` (the approved ne
 - Health Connect is pinned to `androidx.health.connect:connect-client:1.1.0-alpha12`, which uses
   `Metadata.manualEntry(...)`. If you move to another version, check its API for `Metadata` and
   `NutritionRecord`.
-- Never put the Claude API key, keystore passwords or `keystore.properties` in source or git. The app reads
-  the key from its own Settings at runtime.
+- Never put the Gemini API key, keystore passwords or `keystore.properties` in source or git. The app reads
+  the key from **Me › Gemini AI** at runtime.
 - After each phase, run the build, and keep a short log of what you changed in `CHANGELOG.md`.
 
 ## Phase 1: toolchain
@@ -72,5 +72,5 @@ with every existing feature still reachable. Build and run after each screen. Te
 ## Phase 5: hand-off
 
 Report to the owner: the APK path, what you changed (from `CHANGELOG.md`), anything that doesn't work yet,
-and how to install updates. In the app, first-run setup asks for the Claude API key (from
-console.anthropic.com › API Keys).
+and how to install updates. In the app, first-run setup asks for the Gemini API key (from
+aistudio.google.com/apikey).

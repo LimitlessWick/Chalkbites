@@ -128,11 +128,29 @@ fun OnboardingScreen(vm: MacroViewModel, onDone: () -> Unit) {
                     Title("Your Gemini API key")
                     Body("Chalkbites uses your own Google Gemini API key to scan food photos, read nutrition labels, and draw meals. Create one at aistudio.google.com/apikey, then paste it here. It stays on this phone and is only sent to Google's Gemini API.")
                     OutlinedTextField(
-                        value = key, onValueChange = { key = it.trim() }, label = { Text("API key") }, singleLine = true,
+                        value = key, onValueChange = { key = it.trim() }, label = { Text("Gemini API key") }, singleLine = true,
+                        placeholder = { Text("AQ.… or AIza…") },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostButton(if (vm.geminiTesting) "Testing..." else "Test & save") {
+                            if (!vm.geminiTesting) vm.testGemini(key, draft.model)
+                        }
+                        vm.geminiStatus?.let { status ->
+                            Text(
+                                status,
+                                fontSize = 13.sp,
+                                color = when (vm.geminiTestOk) {
+                                    true -> Color(0xFF8BC497)
+                                    false -> FatColor
+                                    null -> CarbsColor
+                                },
+                                maxLines = 2,
+                            )
+                        }
+                    }
                     Muted("No key yet? You can skip this and type in macros yourself until you add one.")
                 }
                 2 -> {

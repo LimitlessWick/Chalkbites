@@ -72,7 +72,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -119,6 +121,7 @@ fun HomeScreen(
     val day by vm.day.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val totals = meals.totals()
     var quickAdd by remember { mutableStateOf(false) }
     var suggestOpen by remember { mutableStateOf(false) }
@@ -170,7 +173,10 @@ fun HomeScreen(
                         Modifier.clip(CircleShape)
                             .background(if (plan.training) p.ink else Color.Transparent)
                             .border(1.5.dp, if (plan.training) p.ink else p.line, CircleShape)
-                            .clickable { vm.toggleTraining() }
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.toggleTraining()
+                            }
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -347,7 +353,19 @@ fun HomeScreen(
                     ) { Text("+ Quick macros", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 14.sp) }
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.soft)
-                            .clickable { addSheetOpen = false; vm.copyYesterday() }
+                            .clickable {
+                                addSheetOpen = false
+                                vm.copyYesterday { copied ->
+                                    scope.launch {
+                                        val r = snack.showSnackbar(
+                                            "Copied ${copied.size} meal${if (copied.size == 1) "" else "s"} from yesterday",
+                                            "Undo",
+                                            duration = SnackbarDuration.Short,
+                                        )
+                                        if (r == SnackbarResult.ActionPerformed) copied.forEach(vm::delete)
+                                    }
+                                }
+                            }
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text("Copy yesterday", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 14.sp) }

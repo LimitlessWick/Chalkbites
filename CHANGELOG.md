@@ -73,6 +73,15 @@
 - Added offline-first **Chalkbites PWA** under `pwa/` (`index.html`, `manifest.json`, `sw.js`, bundled `Cabin Sketch` & `Patrick Hand` fonts, and **CB Monogram** PNG icons including `apple-touch-icon-180.png`).
 - Added `.github/workflows/pages.yml` to automatically deploy `pwa/` to `https://limitlesswick.github.io/Chalkbites/`.
 
+## v1.0.8: Android polish pass
+- Updated `README.md` and `ANTIGRAVITY.md` to reflect Gemini AI, the 3-tab redesign, CB Monogram icon, GitHub Releases auto-updates, and `DayPlanSyncReceiver`.
+- Added **Test & save** Gemini API key button and status feedback on first-run `OnboardingScreen.kt`.
+- Added a compact **`+ Snap`** button on the home-screen widget launching the camera directly.
+- Added a **What's new** release-notes preview line inside the launch update banner.
+- Added light haptic feedback on the **Training day / Rest day** toggle and an **Undo** snackbar after **Copy yesterday**.
+- Cleaned up old local APK builds (`v1.0.0`–`v1.0.6`).
+- Bumped `versionCode = 9`, `versionName = "1.0.8"`.
+
 
 
 
