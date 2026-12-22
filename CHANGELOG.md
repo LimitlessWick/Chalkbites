@@ -82,6 +82,15 @@
 - Cleaned up old local APK builds (`v1.0.0`–`v1.0.6`).
 - Bumped `versionCode = 9`, `versionName = "1.0.8"`.
 
+## v1.0.9: Lint & bug-fix pass
+- Fixed `StateFlowValueCalledInComposition` lint error in `HomeScreen.kt` (collected `vm.settings` reactively so the unfolded Gemini AI status tile updates immediately).
+- Fixed double status-bar padding gap when the launch update banner is visible in `MainActivity.kt`, surfaced download errors instead of silently dismissing, and reset `logStartMode` on the rail `+` button.
+- Fixed `SwipeMealRow` state staying dismissed after tapping **Undo**.
+- Fixed `+ Add item` leaving the items list collapsed on new Gemini estimates in `LogMealScreen.kt`, and guarded camera launches against devices without a camera handler.
+- Refreshed `SettingsScreen.kt` form fields after **Restore** backup so a later **Save** cannot overwrite restored goals/reminders with stale values.
+- Sanitized downloaded APK filenames in `AppUpdater.kt`, validated imported SVG drawings against active tags/event handlers in `Backup.kt`, verified protected broadcast actions in `RescheduleReceiver`, configured `ignoreUnknownKeys` on `MacroViewModel` JSON parsing, guarded the share chooser intent in `ShareSummary.kt`, and cleaned obsolete SDK checks & unused code in `Reminders.kt` / `GeminiClient.kt`.
+- Bumped `versionCode = 10`, `versionName = "1.0.9"`.
+
 
 
 

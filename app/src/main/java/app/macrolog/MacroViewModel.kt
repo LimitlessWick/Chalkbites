@@ -180,11 +180,15 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
     }
     private val foods = FoodLookup()
     val health = HealthSync(app)
-    private val json = Json
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val itemsSerializer = ListSerializer(MealItem.serializer())
 
     val settings: StateFlow<AppSettings> =
         settingsRepo.flow.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
+    /** Incremented after importing a backup so open Settings fields reload fresh values. */
+    var settingsVersion by mutableIntStateOf(0)
+        private set
 
     /** Null until settings have been read from disk once (so first-run setup isn't shown by mistake). */
     val loadedSettings: StateFlow<AppSettings?> =
@@ -767,6 +771,7 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
                 ),
                 quiet = true,
             ).join()
+            settingsVersion++
             if (health.isConnected()) pushToHealth(dao.all())
             message = "Restored ${r.meals} meal${if (r.meals == 1) "" else "s"} and ${r.favorites} favorite${if (r.favorites == 1) "" else "s"}" +
                 if (r.skipped > 0) " · ${r.skipped} already here" else ""

@@ -150,7 +150,8 @@ fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, startMode: String? = null
                     val dir = File(ctx.cacheDir, "camera").apply { mkdirs() }
                     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", File(dir, "label_${System.currentTimeMillis()}.jpg"))
                     labelUri = uri
-                    labelCamera.launch(uri)
+                    runCatching { labelCamera.launch(uri) }
+                        .onFailure { vm.message = "Couldn't open the camera on this device." }
                 }
             },
             dismissButton = {
@@ -181,7 +182,8 @@ fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, startMode: String? = null
         val file = File(dir, "shot_${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
         cameraUri = uri
-        camera.launch(uri)
+        runCatching { camera.launch(uri) }
+            .onFailure { vm.message = "Couldn't open the camera on this device." }
     }
 
     var startHandled by rememberSaveable { mutableStateOf(false) }
@@ -547,7 +549,10 @@ private fun EstimateCard(vm: MacroViewModel, state: EstimateState.Ready, onScan:
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Text(
                 "+ Add item", color = p.mute, fontSize = 16.sp,
-                modifier = Modifier.clickable { vm.items.add(app.macrolog.EditItem.blank()) }.padding(vertical = 12.dp),
+                modifier = Modifier.clickable {
+                    itemsExpanded = true
+                    vm.items.add(app.macrolog.EditItem.blank())
+                }.padding(vertical = 12.dp),
             )
             Text(
                 if (vm.scanning) "Looking up…" else "+ Barcode", color = p.mute, fontSize = 16.sp,

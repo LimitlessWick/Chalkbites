@@ -81,7 +81,10 @@ object BackupIO {
         require(backup.app == "Chalkbites") { "Not a Chalkbites backup" }
         val dao = AppDb.get(context).meals()
         val dir = File(context.filesDir, "photos").apply { mkdirs() }
-        fun saveSvg(svg: String?): String? = svg?.takeIf { it.trimStart().startsWith("<svg") }?.let {
+        val bannedSvg = Regex("<(script|image|foreignObject|iframe|use)\\b|href\\s*=|\\son\\w+\\s*=", RegexOption.IGNORE_CASE)
+        fun saveSvg(svg: String?): String? = svg?.takeIf {
+            it.trimStart().startsWith("<svg") && !bannedSvg.containsMatchIn(it)
+        }?.let {
             File(dir, "${UUID.randomUUID()}.svg").apply { writeText(it) }.absolutePath
         }
         var added = 0

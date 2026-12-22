@@ -68,14 +68,12 @@ object Reminders {
     }
 
     fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = context.getSystemService(NotificationManager::class.java)
-            nm?.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Meal reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "A nudge when a meal hasn't been logged yet"
-                }
-            )
-        }
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm?.createNotificationChannel(
+            NotificationChannel(CHANNEL, "Meal reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "A nudge when a meal hasn't been logged yet"
+            }
+        )
     }
 
     fun canNotify(context: Context): Boolean =
@@ -133,6 +131,8 @@ class ReminderReceiver : BroadcastReceiver() {
 /** Alarms are cleared on reboot, app update or a clock change, so book them again. */
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action !in ALLOWED_ACTIONS) return
         val done = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -141,5 +141,14 @@ class RescheduleReceiver : BroadcastReceiver() {
                 done.finish()
             }
         }
+    }
+
+    companion object {
+        private val ALLOWED_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
+        )
     }
 }

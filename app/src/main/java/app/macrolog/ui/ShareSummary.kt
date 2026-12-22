@@ -135,5 +135,5 @@ fun shareWeeklySummary(
         putExtra(Intent.EXTRA_TEXT, "My Chalkbites $title summary — avg $avgKcal kcal · $onTarget on target · $streakDays day streak")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Share weekly summary"))
+    runCatching { context.startActivity(Intent.createChooser(intent, "Share weekly summary")) }
 }

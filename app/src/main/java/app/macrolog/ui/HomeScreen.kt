@@ -119,6 +119,7 @@ fun HomeScreen(
     val meals by vm.meals.collectAsStateWithLifecycle()
     val plan by vm.plan.collectAsStateWithLifecycle()
     val day by vm.day.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -250,7 +251,7 @@ fun HomeScreen(
                         SoftCard(Modifier.weight(1f), padding = 10.dp) {
                             Text("Gemini AI", fontSize = 12.sp, color = p.mute)
                             Text(
-                                vm.geminiStatus ?: if (vm.settings.value.apiKey.isBlank()) "Add key in Me" else "Ready",
+                                vm.geminiStatus ?: if (settings.apiKey.isBlank()) "Add key in Me" else "Ready",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (vm.geminiTestOk == true) Color(0xFF8BC497) else if (vm.geminiTestOk == false) FatColor else CarbsColor,
@@ -677,6 +678,11 @@ private fun SwipeMealRow(meal: Meal, onOpen: () -> Unit, onDelete: () -> Unit) {
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { v -> if (v == SwipeToDismissBoxValue.EndToStart) { onDelete(); true } else false },
     )
+    LaunchedEffect(meal) {
+        if (state.currentValue != SwipeToDismissBoxValue.Settled) {
+            state.snapTo(SwipeToDismissBoxValue.Settled)
+        }
+    }
     SwipeToDismissBox(
         state = state,
         enableDismissFromStartToEnd = false,

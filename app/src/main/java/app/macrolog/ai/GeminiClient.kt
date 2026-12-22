@@ -23,7 +23,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 @Serializable
@@ -103,7 +102,6 @@ class GeminiClient {
             maxTokens = 256,
             parts = parts(emptyList(), "Reply with only the word OK."),
             jsonMode = false,
-            disableThinking = true,
         )
         return reply.trim().ifBlank { "Connected" }
     }
@@ -234,7 +232,6 @@ class GeminiClient {
         maxTokens: Int,
         parts: JsonArray,
         jsonMode: Boolean,
-        disableThinking: Boolean = false,
     ): String = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim().trim('"', '\'').replace(Regex("\\s+"), "")
         val cleanModel = model.trim().ifBlank { app.macrolog.data.DEFAULT_MODEL }

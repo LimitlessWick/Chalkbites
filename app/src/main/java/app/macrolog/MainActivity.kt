@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -213,7 +216,8 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                                                     dl.onSuccess { apk ->
                                                         updateState = UpdateState.Ready(apk, st.release)
                                                         AppUpdater.installApk(ctx, apk)?.let { vm.message = it }
-                                                    }.onFailure {
+                                                    }.onFailure { err ->
+                                                        vm.message = err.message ?: "Update download failed."
                                                         updateDismissed = true
                                                     }
                                                 }
@@ -238,10 +242,18 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                     }
                 }
             }
+            val bannerVisible = !updateDismissed && (
+                updateState is UpdateState.Available ||
+                    updateState is UpdateState.Downloading ||
+                    updateState is UpdateState.Ready
+                )
             val tabContent: @Composable (Modifier) -> Unit = { m ->
                 Column(m) {
                     updateBanner()
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth()
+                            .then(if (bannerVisible) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)
+                    ) {
                         when (tab) {
                             AppTab.Today -> HomeScreen(
                                 vm,
@@ -285,7 +297,7 @@ private fun App(openTarget: MutableState<String?>, vm: MacroViewModel = viewMode
                             }
                             Box(
                                 Modifier.size(48.dp).clip(CircleShape).background(p.btn)
-                                    .clickable { vm.startNewMeal(); logOpen = true },
+                                    .clickable { vm.startNewMeal(); logStartMode = null; logOpen = true },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(Icons.Filled.Add, "Add meal", tint = p.btnInk, modifier = Modifier.size(26.dp))

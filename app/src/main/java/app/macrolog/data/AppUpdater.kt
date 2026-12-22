@@ -127,7 +127,8 @@ object AppUpdater {
         runCatching {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
-            val outFile = File(dir, release.apkName.ifBlank { "chalkbites-${release.version}.apk" })
+            val safeName = File(release.apkName).name.ifBlank { "chalkbites-${release.version}.apk" }
+            val outFile = File(dir, safeName)
             val req = Request.Builder()
                 .url(release.apkUrl)
                 .header("User-Agent", "Chalkbites-Android/${currentVersionName(context)}")
@@ -159,7 +160,7 @@ object AppUpdater {
 
     fun installApk(context: Context, apkFile: File): String? {
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            if (!context.packageManager.canRequestPackageInstalls()) {
                 val permIntent = Intent(
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:${context.packageName}"),

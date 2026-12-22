@@ -143,8 +143,9 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(s) {
-        if (!loaded) {
+    var lastLoadedVersion by rememberSaveable { mutableIntStateOf(-1) }
+    LaunchedEffect(s, vm.settingsVersion) {
+        if (!loaded || lastLoadedVersion != vm.settingsVersion) {
             key = s.apiKey; model = s.model; illustrate = s.illustrate
             kcal = s.kcal.toString(); protein = s.protein.toString(); carbs = s.carbs.toString(); fat = s.fat.toString()
             tKcal = s.trainKcal.toString(); tProtein = s.trainProtein.toString(); tCarbs = s.trainCarbs.toString(); tFat = s.trainFat.toString()
@@ -152,6 +153,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
             reminders = s.reminders; profile = s.profile
             contextTagsText = s.contextTags.joinToString(", ")
             loaded = true
+            lastLoadedVersion = vm.settingsVersion
         }
     }
 
