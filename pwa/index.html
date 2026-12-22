@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Chalkbites</title>
-  <meta name="theme-color" content="#233D31" />
+  <meta name="theme-color" id="meta-theme" content="#0B2316" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Chalkbites" />
@@ -13,48 +13,67 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png" />
   <style>
     @font-face {
-      font-family: "Cabin Sketch";
-      src: url("fonts/cabin_sketch_bold.ttf") format("truetype");
-      font-weight: 700;
+      font-family: "Caveat Brush";
+      src: url("fonts/caveat_brush.ttf") format("truetype");
+      font-weight: 400 700;
       font-display: swap;
     }
     @font-face {
-      font-family: "Patrick Hand";
-      src: url("fonts/patrick_hand.ttf") format("truetype");
+      font-family: "Schoolbell";
+      src: url("fonts/schoolbell.ttf") format("truetype");
       font-weight: 400;
       font-display: swap;
     }
     :root {
-      --bg: #233D31;
-      --card: #284536;
-      --soft: #305241;
-      --tab: #1E3529;
-      --ink: #F2EFE6;
-      --mute: #B4C5B9;
-      --line: rgba(242, 239, 230, 0.45);
-      --line-soft: rgba(242, 239, 230, 0.22);
-      --p: #8EC5FF;
-      --c: #FFDF7E;
-      --f: #FF9C88;
-      --ok: #8BC497;
-      --chip: #3A5F4C;
+      --bg: #0b2316;
+      --card: rgba(8, 14, 12, 0.42);
+      --soft: rgba(243, 244, 239, 0.11);
+      --tab: #081810;
+      --ink: #f3f4ef;
+      --mute: rgba(243, 244, 239, 0.68);
+      --line: rgba(243, 244, 239, 0.28);
+      --line-soft: rgba(243, 244, 239, 0.18);
+      --p: #90cdf4;
+      --c: #f6e05e;
+      --f: #feb2b2;
+      --btn: #f6e05e;
+      --btn-ink: #0b2316;
+      --ok: #4ade80;
+      --chip: rgba(243, 244, 239, 0.14);
+      --ledge1: #6b4423;
+      --ledge2: #3b2411;
+      --glow1: rgba(246, 224, 94, 0.10);
+      --glow2: rgba(144, 205, 244, 0.08);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
       background: var(--bg); color: var(--ink);
-      font-family: "Patrick Hand", system-ui, sans-serif;
+      font-family: "Schoolbell", system-ui, sans-serif;
       overscroll-behavior-y: none;
     }
     body {
+      background-color: var(--bg);
       background-image:
-        radial-gradient(rgba(242,239,230,.04) 1px, transparent 1px),
-        radial-gradient(rgba(242,239,230,.025) 1px, transparent 1px);
-      background-size: 26px 26px, 43px 43px;
-      background-position: 0 0, 13px 17px;
+        radial-gradient(ellipse at 18% 6%, var(--glow1), transparent 52%),
+        radial-gradient(ellipse at 86% 90%, var(--glow2), transparent 55%),
+        radial-gradient(rgba(243,244,239,.05) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px;
       display: flex; flex-direction: column;
+      transition: background-color 0.25s ease, color 0.2s ease;
     }
-    .title { font-family: "Cabin Sketch", sans-serif; font-weight: 700; letter-spacing: .02em; }
+    body.oled {
+      background-color: #000000 !important;
+      background-image:
+        radial-gradient(ellipse at 18% 6%, var(--glow1), transparent 48%),
+        radial-gradient(ellipse at 86% 90%, var(--glow2), transparent 50%) !important;
+    }
+    .title { font-family: "Caveat Brush", system-ui, sans-serif; font-weight: 700; letter-spacing: .01em; }
+    .chalk-underline { position: relative; display: inline-block; }
+    .chalk-underline::after {
+      content: ""; position: absolute; left: -2px; right: -2px; bottom: -2px;
+      height: 3px; border-radius: 99px; background: var(--c); transform: rotate(-0.6deg);
+    }
     .app-shell {
       flex: 1; display: flex; flex-direction: column; min-height: 0;
       max-width: 520px; width: 100%; margin: 0 auto; position: relative;
@@ -62,43 +81,53 @@
     }
     .scroll-area {
       flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
-      padding: 14px 16px 104px;
+      padding: 14px 16px 110px;
     }
     .card {
-      background: var(--card); border: 1.5px solid var(--line);
+      background: var(--card); border: 1.5px dashed var(--line);
       border-radius: 16px; padding: 14px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
     }
     .card-soft {
-      background: var(--soft); border: 1.5px solid var(--line-soft);
+      background: var(--soft); border: 1.5px dashed var(--line-soft);
       border-radius: 14px; padding: 12px;
+    }
+    .macro-pill {
+      background: var(--soft); border-radius: 13px; padding: 8px 9px;
+      border: 1.4px dashed var(--line);
     }
     .btn {
       font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
-      border-radius: 14px; padding: 11px 16px; border: 1.5px solid var(--ink);
-      background: var(--ink); color: var(--tab); transition: opacity .15s, transform .1s;
+      border-radius: 14px; padding: 11px 16px; border: 1.5px solid var(--btn);
+      background: var(--btn); color: var(--btn-ink); transition: opacity .15s, transform .1s;
     }
     .btn:active { transform: scale(.98); }
     .btn:disabled { opacity: .5; }
     .btn-ghost {
       font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
-      border-radius: 14px; padding: 9px 14px; border: 1.5px solid var(--line);
+      border-radius: 14px; padding: 9px 14px; border: 1.5px dashed var(--line);
       background: var(--card); color: var(--ink);
     }
     .pill {
       font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
-      border-radius: 999px; padding: 5px 12px; border: 1.5px solid var(--line);
+      border-radius: 999px; padding: 5px 12px; border: 1.5px dashed var(--line);
       background: transparent; color: var(--ink);
     }
-    .pill.active { background: var(--ink); color: var(--tab); border-color: var(--ink); }
+    .pill.active { background: var(--btn); color: var(--btn-ink); border: 1.5px solid var(--btn); }
     .input, textarea, select {
       width: 100%; font-family: inherit; font-size: 15px; color: var(--ink);
-      background: var(--bg); border: 1.5px solid var(--line-soft);
+      background: var(--bg); border: 1.5px dashed var(--line-soft);
       border-radius: 12px; padding: 10px 12px; outline: none;
     }
     .input:focus, textarea:focus, select:focus { border-color: var(--c); }
+    .chalk-ledge {
+      position: fixed; left: 0; right: 0;
+      bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 21;
+      height: 5px; background: linear-gradient(180deg, var(--ledge1), var(--ledge2));
+    }
     .tabbar {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-      background: var(--tab); border-top: 1.5px solid rgba(242,239,230,.3);
+      background: var(--tab);
       padding-bottom: env(safe-area-inset-bottom);
       display: flex; justify-content: center;
     }
@@ -111,14 +140,14 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 2px; color: var(--mute); font-size: 12px; font-weight: 700;
     }
-    .tab-btn.active { color: var(--ink); }
+    .tab-btn.active { color: var(--c); }
     .tab-ind { width: 24px; height: 3px; border-radius: 99px; margin-bottom: 3px; background: transparent; }
     .tab-btn.active .tab-ind { background: var(--c); }
     .fab {
       position: fixed; left: 50%; transform: translateX(-50%);
-      bottom: calc(82px + env(safe-area-inset-bottom)); z-index: 25;
-      width: 62px; height: 62px; border-radius: 50%;
-      background: var(--ink); color: var(--tab); border: none;
+      bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 25;
+      width: 60px; height: 60px; border-radius: 50%;
+      background: var(--btn); color: var(--btn-ink); border: none;
       font-size: 32px; line-height: 1; font-weight: 700;
       box-shadow: 0 10px 26px rgba(0,0,0,.42); cursor: pointer;
       display: flex; align-items: center; justify-content: center;
@@ -126,32 +155,33 @@
     .fab:active { transform: translateX(-50%) scale(.95); }
     .row { display: flex; align-items: center; gap: 10px; }
     .between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .overlay {
-      position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55);
+      position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.58);
       display: flex; flex-direction: column; justify-content: flex-end;
     }
     .overlay.center { justify-content: center; align-items: center; padding: 20px; }
     .sheet {
       width: 100%; max-width: 520px; margin: 0 auto;
-      background: var(--bg); border-top: 2px solid var(--line);
+      background: var(--tab); border-top: 2px dashed var(--line);
       border-radius: 26px 26px 0 0; padding: 16px 18px calc(22px + env(safe-area-inset-bottom));
       max-height: 86vh; overflow-y: auto;
     }
     .fullscreen {
       position: fixed; inset: 0; z-index: 45; background: var(--bg);
-      background-image: radial-gradient(rgba(242,239,230,.04) 1px, transparent 1px);
-      background-size: 26px 26px;
+      background-image:
+        radial-gradient(ellipse at 18% 6%, var(--glow1), transparent 52%),
+        radial-gradient(ellipse at 86% 90%, var(--glow2), transparent 55%);
       display: flex; flex-direction: column;
       padding-top: env(safe-area-inset-top);
     }
     .fs-inner { max-width: 520px; width: 100%; margin: 0 auto; flex: 1; display: flex; flex-direction: column; min-height: 0; }
     .toast {
-      position: fixed; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom));
+      position: fixed; left: 16px; right: 16px; bottom: calc(86px + env(safe-area-inset-bottom));
       max-width: 488px; margin: 0 auto; z-index: 60;
-      background: var(--ink); color: var(--tab); border-radius: 14px;
+      background: var(--btn); color: var(--btn-ink); border-radius: 14px;
       padding: 11px 16px; font-size: 14px; font-weight: 700;
       display: flex; align-items: center; justify-content: space-between;
       box-shadow: 0 10px 26px rgba(0,0,0,.4);
@@ -163,10 +193,22 @@
     .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .thumb {
       width: 52px; height: 52px; border-radius: 12px; overflow: hidden; flex-shrink: 0;
-      border: 1.5px solid var(--line-soft); background: var(--bg);
+      border: 1.5px dashed var(--line-soft); background: var(--tab);
       display: flex; align-items: center; justify-content: center; font-size: 22px;
     }
     .thumb img, .thumb svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .theme-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
+      border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
+      border: 1.5px dashed var(--line); background: var(--soft); color: var(--ink); font-family: inherit;
+    }
+    .theme-chip.active { background: var(--btn); color: var(--btn-ink); border: 1.5px solid var(--btn); }
+    .fig-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px;
+      border-radius: 14px; border: 1.5px dashed var(--line); background: var(--soft); color: var(--ink);
+      font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .fig-btn.active { border-color: var(--c); background: var(--chip); color: var(--c); }
     @keyframes spin { to { transform: rotate(360deg); } }
     .spin { width: 22px; height: 22px; border: 3px solid var(--soft); border-top-color: var(--c); border-radius: 50%; animation: spin 0.9s linear infinite; display: inline-block; }
     .divider { height: 1px; background: var(--line-soft); margin: 8px 0; }
@@ -175,7 +217,7 @@
       display: flex; align-items: center; justify-content: space-between; text-align: left;
       padding: 13px 6px; cursor: pointer;
     }
-    .menu-row + .menu-row { border-top: 1px solid var(--line-soft); }
+    .menu-row + .menu-row { border-top: 1px dashed var(--line-soft); }
   </style>
 </head>
 <body>
@@ -185,6 +227,7 @@
 
   <button id="fab" class="fab" aria-label="Add meal" onclick="openSheet('add')">+</button>
 
+  <div class="chalk-ledge"></div>
   <nav class="tabbar">
     <div class="tabbar-inner">
       <button class="tab-btn active" id="tab-today" onclick="setTab('today')"><span class="tab-ind"></span><span style="font-size:18px;line-height:1;">◎</span><span>Today</span></button>
@@ -251,6 +294,79 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+const CHALK_THEMES = [
+  { id:'classic', name:'Classic Green', board:'#0b2316', panel:'#081810', chalk:'#f3f4ef', rgb:'243,244,239', yellow:'#f6e05e', blue:'#90cdf4', pink:'#feb2b2', l1:'#6b4423', l2:'#3b2411', glow1:'rgba(246,224,94,0.10)', glow2:'rgba(144,205,244,0.08)' },
+  { id:'midnight', name:'Midnight', board:'#0b1630', panel:'#0a1226', chalk:'#e6ecfb', rgb:'230,236,251', yellow:'#ffcf70', blue:'#7fb2ff', pink:'#ff9ec7', l1:'#3a4a78', l2:'#1f2a4d', glow1:'rgba(127,178,255,0.12)', glow2:'rgba(255,207,112,0.09)' },
+  { id:'slate', name:'Slate', board:'#222326', panel:'#16171a', chalk:'#f2f2f0', rgb:'242,242,240', yellow:'#ff8a3d', blue:'#5ad1c6', pink:'#ff6f91', l1:'#6b6f78', l2:'#3c3f46', glow1:'rgba(255,138,61,0.10)', glow2:'rgba(90,209,198,0.08)' },
+  { id:'barn', name:'Barn', board:'#3a1014', panel:'#280a0d', chalk:'#f7ecd9', rgb:'247,236,217', yellow:'#f2c14e', blue:'#e8a07a', pink:'#ffb3a7', l1:'#7a4a2a', l2:'#4a2a14', glow1:'rgba(242,193,78,0.11)', glow2:'rgba(232,160,122,0.09)' },
+  { id:'neon', name:'Neon', board:'#170b30', panel:'#0e0620', chalk:'#f5eaff', rgb:'245,234,255', yellow:'#ff4fd8', blue:'#34e1ff', pink:'#b6ff5c', l1:'#7a35e8', l2:'#3b1690', glow1:'rgba(255,79,216,0.16)', glow2:'rgba(52,225,255,0.14)' },
+  { id:'whiteboard', name:'Whiteboard', light:true, board:'#f5f6f2', panel:'#e4e7e0', chalk:'#1f2933', rgb:'31,41,51', yellow:'#1d4ed8', blue:'#0f766e', pink:'#c2410c', l1:'#cfd3d9', l2:'#9aa1ab', glow1:'rgba(29,78,216,0.06)', glow2:'rgba(15,118,110,0.05)' },
+  { id:'kraft', name:'Kraft', light:true, board:'#d8c19c', panel:'#c4aa80', chalk:'#3a2817', rgb:'58,40,23', yellow:'#8b2e16', blue:'#1f5d50', pink:'#7a3b8f', l1:'#6b4423', l2:'#42280f', glow1:'rgba(255,246,227,0.22)', glow2:'rgba(139,46,22,0.08)' },
+  { id:'ironman', name:'Ironman', board:'#1b0a0e', panel:'#120609', chalk:'#fdf2f2', rgb:'253,242,242', yellow:'#f6d55c', blue:'#63e6ff', pink:'#ff4d5a', l1:'#7a232b', l2:'#3d1015', glow1:'rgba(99,230,255,0.16)', glow2:'rgba(255,77,90,0.18)' },
+  { id:'thor', name:'Thor', board:'#0d1426', panel:'#080d1a', chalk:'#f1f5ff', rgb:'241,245,255', yellow:'#fbbf24', blue:'#7dd3fc', pink:'#f87171', l1:'#3b4b6b', l2:'#1c2538', glow1:'rgba(125,211,252,0.18)', glow2:'rgba(248,113,113,0.13)' },
+  { id:'hulk', name:'Hulk', board:'#0b1b11', panel:'#06120a', chalk:'#ecfdf3', rgb:'236,253,243', yellow:'#4ade80', blue:'#c084fc', pink:'#bef264', l1:'#2f4f38', l2:'#172a1d', glow1:'rgba(74,222,128,0.18)', glow2:'rgba(192,132,252,0.16)' },
+  { id:'spidey', name:'Spidey', board:'#111528', panel:'#090c19', chalk:'#f8fafc', rgb:'248,250,252', yellow:'#ff4b5c', blue:'#60a5fa', pink:'#f8fafc', l1:'#6e1f2c', l2:'#381018', glow1:'rgba(255,75,92,0.18)', glow2:'rgba(96,165,250,0.18)' },
+  { id:'viking', name:'Viking', board:'#070d14', panel:'#05090f', chalk:'#eef5fa', rgb:'238,245,250', yellow:'#f5b942', blue:'#7dd3fc', pink:'#fb7185', l1:'#3d2b1f', l2:'#1b120c', glow1:'rgba(94,234,212,0.18)', glow2:'rgba(245,185,66,0.15)' },
+  { id:'panther', name:'Panther', board:'#090611', panel:'#06040b', chalk:'#f3ecff', rgb:'243,236,255', yellow:'#a855f7', blue:'#d8b4fe', pink:'#e2e8f0', l1:'#4c1d95', l2:'#2e1065', glow1:'rgba(168,85,247,0.2)', glow2:'rgba(216,180,254,0.12)' },
+  { id:'sovereign', name:'Sovereign', board:'#07140e', panel:'#050e0a', chalk:'#e8f5ee', rgb:'232,245,238', yellow:'#22c55e', blue:'#cbd5e1', pink:'#eab308', l1:'#14532d', l2:'#052e16', glow1:'rgba(34,197,94,0.18)', glow2:'rgba(234,179,8,0.14)' },
+  { id:'samurai', name:'Samurai', board:'#100912', panel:'#0a060c', chalk:'#fbf3f4', rgb:'251,243,244', yellow:'#f6c959', blue:'#f9a8d4', pink:'#fb7185', l1:'#5e2230', l2:'#2b0e16', glow1:'rgba(249,168,212,0.18)', glow2:'rgba(251,113,133,0.14)' },
+  { id:'christmas', name:'Christmas', board:'#092216', panel:'#071a11', chalk:'#f6f8f5', rgb:'246,248,245', yellow:'#f6e05e', blue:'#a3d9ff', pink:'#fc8181', l1:'#8a5a32', l2:'#5b3a1e', glow1:'rgba(252,129,129,0.14)', glow2:'rgba(246,224,94,0.11)' },
+];
+const FIGURE_STYLES = [
+  ['lifter', 'Lifter'],
+  ['buff', 'Buff'],
+  ['chef', 'Buddy'],
+  ['badge', 'Emblem'],
+];
+function getTheme(id) { return CHALK_THEMES.find(t => t.id === id) || CHALK_THEMES[0]; }
+function applyTheme() {
+  const s = db.settings;
+  const t = getTheme(s.themeId);
+  const r = document.documentElement.style;
+  const oled = !!s.oledBlack && !t.light;
+  r.setProperty('--bg', oled ? '#000000' : t.board);
+  r.setProperty('--tab', oled ? '#050505' : t.panel);
+  r.setProperty('--card', t.light ? 'rgba(255,255,255,0.66)' : 'rgba(8,14,12,0.42)');
+  r.setProperty('--soft', `rgba(${t.rgb},${t.light ? 0.08 : 0.11})`);
+  r.setProperty('--ink', t.chalk);
+  r.setProperty('--mute', `rgba(${t.rgb},${t.light ? 0.66 : 0.68})`);
+  r.setProperty('--line', `rgba(${t.rgb},${t.light ? 0.30 : 0.28})`);
+  r.setProperty('--line-soft', `rgba(${t.rgb},0.18)`);
+  r.setProperty('--p', t.blue);
+  r.setProperty('--c', t.yellow);
+  r.setProperty('--f', t.pink);
+  r.setProperty('--btn', t.yellow);
+  r.setProperty('--btn-ink', t.light ? '#ffffff' : t.board);
+  r.setProperty('--chip', `rgba(${t.rgb},0.14)`);
+  r.setProperty('--ledge1', t.l1);
+  r.setProperty('--ledge2', t.l2);
+  r.setProperty('--glow1', t.glow1);
+  r.setProperty('--glow2', t.glow2);
+  document.body.classList.toggle('oled', oled);
+  const meta = document.getElementById('meta-theme');
+  if (meta) meta.setAttribute('content', oled ? '#000000' : t.board);
+}
+function chalkFigureSvg(style, training, size = 56) {
+  const stroke = 'var(--ink)';
+  const accent = training ? 'var(--c)' : 'var(--p)';
+  if (style === 'buff') {
+    return training
+      ? `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" stroke="${stroke}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="18" r="6"/><path d="M20 28 Q32 24 44 28 L40 44 L24 44 Z" fill="var(--soft)"/><path d="M20 28 C12 24, 10 18, 16 14" stroke="${accent}"/><path d="M44 28 C52 24, 54 18, 48 14" stroke="${accent}"/><path d="M26 44 L23 56 M38 44 L41 56"/></svg>`
+      : `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" stroke="${stroke}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="18" r="6"/><path d="M21 30 Q32 26 43 30 L40 46 L24 46 Z" fill="var(--soft)"/><path d="M21 32 L14 40 M43 32 L50 40"/><path d="M26 46 L22 56 M38 46 L42 56"/><path d="M44 12 L50 8 M48 16 L54 14" stroke="${accent}" stroke-width="2"/></svg>`;
+  }
+  if (style === 'chef') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="24" r="6"/><path d="M24 19 C22 10, 42 10, 40 19" stroke="${accent}"/><path d="M32 30 L32 46"/><path d="M32 34 L20 38 M32 34 L46 36"/><path d="M12 39 A9 7 0 0 0 28 39 Z" fill="${accent}" stroke="${stroke}" stroke-width="2"/><path d="M46 28 L46 42" stroke="${accent}" stroke-width="2"/><path d="M32 46 L25 56 M32 46 L39 56"/></svg>`;
+  }
+  if (style === 'badge') {
+    return training
+      ? `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" stroke="${accent}" stroke-width="3" stroke-linecap="round"><circle cx="32" cy="32" r="22" stroke-dasharray="6 4"/><line x1="16" y1="32" x2="48" y2="32" stroke="${stroke}"/><rect x="13" y="24" width="6" height="16" rx="2" fill="${accent}" stroke="none"/><rect x="45" y="24" width="6" height="16" rx="2" fill="${accent}" stroke="none"/></svg>`
+      : `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" stroke="${accent}" stroke-width="3" stroke-linecap="round"><circle cx="32" cy="32" r="22" stroke-dasharray="6 4"/><path d="M22 38 C22 22, 42 18, 44 22 C44 36, 30 42, 22 38 Z" fill="var(--soft)" stroke="${stroke}"/><path d="M24 37 L38 25" stroke="${accent}" stroke-width="2.2"/></svg>`;
+  }
+  return training
+    ? `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" stroke="${stroke}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="18" x2="56" y2="18" stroke="${accent}" stroke-width="3"/><rect x="6" y="12" width="5" height="12" rx="1.5" fill="${accent}" stroke="none"/><rect x="53" y="12" width="5" height="12" rx="1.5" fill="${accent}" stroke="none"/><circle cx="32" cy="24" r="5"/><path d="M20 18 L24 31 L40 31 L44 18"/><line x1="32" y1="31" x2="32" y2="44"/><path d="M32 44 L24 56 M32 44 L40 56"/></svg>`
+    : `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" stroke="${stroke}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="30" cy="18" r="5"/><path d="M30 23 L30 40"/><path d="M30 28 C20 26, 17 20, 20 14" stroke="${accent}"/><path d="M30 28 L42 33"/><path d="M30 40 L20 54 M30 40 L42 54"/><path d="M46 24 C47 20, 49 20, 50 17" stroke="${accent}" stroke-width="1.8"/><rect x="44" y="29" width="8" height="8" rx="2" stroke="${accent}" stroke-width="2"/></svg>`;
+}
+
 function defaultData() {
   return {
     settings: {
@@ -260,7 +376,10 @@ function defaultData() {
       training: { kcal: 2500, protein: 170, carbs: 290, fat: 70 },
       schedule: '1010100', // Mon, Wed, Fri
       overrides: {},
-      illustrate: true,
+      illustrate: false,
+      themeId: 'classic',
+      oledBlack: false,
+      figureStyle: 'lifter',
       contextTags: [...DEFAULT_TAGS],
       lastBackup: '',
     },
@@ -675,18 +794,51 @@ function renderToday() {
   const meals = mealsFor(ui.day);
   const totals = sumMeals(meals);
   const goal = dayGoals(ui.day);
+  const training = isTrainingDay(ui.day);
+  const left = goal.kcal - totals.kcal;
+  const pct = goal.kcal > 0 ? Math.min(100, Math.round((totals.kcal / goal.kcal) * 100)) : 0;
+  const accent = left < 0 ? 'var(--f)' : (training ? 'var(--c)' : 'var(--p)');
+  const pill = (lbl, val, g, col) => {
+    const fp = g > 0 ? Math.min(100, Math.round((val / g) * 100)) : 0;
+    return `<div class="macro-pill" style="border-color:${col};">
+      <div class="between" style="font-size:10px;font-weight:700;color:${col};"><span>${lbl}</span><span>${fp}%</span></div>
+      <div style="font-size:16px;font-weight:700;margin-top:2px;">${val}<span class="xs mute">/${g}g</span></div>
+      <div style="height:5px;border-radius:99px;background:var(--chip);margin-top:5px;overflow:hidden;"><div style="height:100%;width:${fp}%;background:${col};border-radius:99px;"></div></div>
+    </div>`;
+  };
   return `
-    <div class="between" style="margin-bottom:4px;">
-      <h1 class="title" style="font-size:30px;margin:0;">${dayTitle(ui.day)}</h1>
+    <div class="between" style="margin-bottom:10px;">
+      <h1 class="title" style="font-size:30px;margin:0;"><span class="chalk-underline">${dayTitle(ui.day)}</span></h1>
       <div class="row sm mute" style="gap:4px;">
         <button class="pill" style="border:none;padding:4px 8px;" onclick="shiftDay(-1)">‹</button>
         <span style="cursor:pointer;" onclick="ui.day=todayIso();render();">${shortDate(ui.day)}</span>
         <button class="pill" style="border:none;padding:4px 8px;" onclick="shiftDay(1)">›</button>
       </div>
     </div>
-    ${renderRing(totals.kcal, goal.kcal)}
-    ${renderMacroBars(totals, goal)}
-    <div class="between" style="margin:20px 2px 8px;">
+    <div class="card" style="padding:15px;">
+      <div class="between" style="align-items:center;gap:12px;">
+        <div>
+          <div class="xs mute" style="font-weight:700;letter-spacing:.05em;">REMAINING TODAY</div>
+          <div style="display:flex;align-items:baseline;gap:6px;margin-top:2px;">
+            <span class="title" style="font-size:40px;line-height:1;color:${left>=0?'var(--ink)':'var(--f)'};">${Math.abs(left).toLocaleString()}</span>
+            <span class="title" style="font-size:18px;color:${accent};">${left>=0?'left':'over'}</span>
+          </div>
+          <div class="xs mute" style="margin-top:3px;">${totals.kcal.toLocaleString()} / ${goal.kcal.toLocaleString()} kcal · ${pct}% · <span style="color:${accent};font-weight:700;">${training?'Training':'Rest'}</span></div>
+        </div>
+        <button onclick="toggleTraining()" title="Tap to toggle Training / Rest" style="background:var(--soft);border:1.5px dashed var(--line);border-radius:16px;padding:6px;cursor:pointer;flex-shrink:0;">
+          ${chalkFigureSvg(db.settings.figureStyle || 'lifter', training, 56)}
+        </button>
+      </div>
+      <div style="height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:10px 0 12px;">
+        <div style="height:100%;width:${pct}%;background:${accent};border-radius:99px;transition:width .25s ease;"></div>
+      </div>
+      <div class="grid-3">
+        ${pill('PROTEIN', totals.protein, goal.protein, 'var(--p)')}
+        ${pill('CARBS', totals.carbs, goal.carbs, 'var(--c)')}
+        ${pill('FAT', totals.fat, goal.fat, 'var(--f)')}
+      </div>
+    </div>
+    <div class="between" style="margin:18px 2px 8px;">
       <span class="title" style="font-size:21px;">Meals</span>
       <span class="xs mute">${meals.length} logged · tap to edit</span>
     </div>
@@ -695,7 +847,7 @@ function renderToday() {
         ? `<div class="card mute" style="text-align:center;padding:22px;">Nothing logged yet. Tap <strong>+</strong> to snap or add a meal.</div>`
         : meals.map(m => `
           <div class="card row" style="padding:10px;cursor:pointer;" onclick="openEditReview(${m.id})">
-            <div class="thumb">${m.artSvg ? m.artSvg : (m.photoDataUrl ? `<img src="${m.photoDataUrl}"/>` : '🍽')}</div>
+            <div class="thumb">${m.photoDataUrl && !db.settings.illustrate ? `<img src="${m.photoDataUrl}"/>` : (m.artSvg ? m.artSvg : (m.photoDataUrl ? `<img src="${m.photoDataUrl}"/>` : '🍽'))}</div>
             <div style="flex:1;min-width:0;">
               <div class="truncate" style="font-size:17px;font-weight:700;">${esc(m.name)}</div>
               <div class="xs mute">${esc(m.type)} · ${format12h(m.time)} · <span style="color:var(--p);">${m.protein}P</span> <span style="color:var(--c);">${m.carbs}C</span> <span style="color:var(--f);">${m.fat}F</span></div>
@@ -831,7 +983,10 @@ function renderMe() {
   const s = db.settings;
   if (!ui.meSection) {
     const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].filter((_,i)=>s.schedule[i]==='1').join(', ') || 'None';
+    const curT = getTheme(s.themeId);
+    const curF = (FIGURE_STYLES.find(f => f[0] === s.figureStyle) || FIGURE_STYLES[0])[1];
     const rows = [
+      ['theme', 'Theme & Figure', `${curT.name}${s.oledBlack ? ' · OLED' : ''} · ${curF}`],
       ['gemini', 'Gemini AI', s.apiKey ? `${s.model} · ${ui.geminiStatus || 'Ready'}` : 'Tap to add API key'],
       ['goals', 'Goals', `Rest ${s.rest.kcal} · Training ${s.training.kcal} kcal`],
       ['gym', 'Gym days', days],
@@ -839,12 +994,30 @@ function renderMe() {
       ['backup', 'Backup & export', s.lastBackup ? `Last backed up ${s.lastBackup}` : 'JSON & CSV'],
       ['install', 'Install on iPhone', 'Add to Home Screen'],
     ];
-    return `<h1 class="title" style="font-size:30px;margin:0 0 12px;">Me</h1>
+    return `<h1 class="title" style="font-size:30px;margin:0 0 12px;"><span class="chalk-underline">Me</span></h1>
       <div class="card" style="padding:4px 14px;">
         ${rows.map(([k,t,sub]) => `<button class="menu-row" onclick="ui.meSection='${k}';render();"><div><div style="font-size:17px;font-weight:700;">${t}</div><div class="xs mute">${esc(sub)}</div></div><span style="font-size:22px;color:var(--mute);">›</span></button>`).join('')}
       </div>`;
   }
   const back = `<button class="pill" style="border:none;padding-left:0;color:var(--mute);margin-bottom:8px;" onclick="ui.meSection=null;render();">‹ Back to Me</button>`;
+  if (ui.meSection === 'theme') {
+    return `${back}<h2 class="title" style="font-size:26px;margin:0 0 10px;">Theme &amp; Figure</h2>
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="xs mute">CHALKED THEMES — tap any board to switch live</div>
+        <div style="display:flex;flex-wrap:wrap;gap:7px;">
+          ${CHALK_THEMES.map(t => `<button class="theme-chip ${s.themeId===t.id?'active':''}" onclick="db.settings.themeId='${t.id}';saveData();applyTheme();render();"><span style="width:12px;height:12px;border-radius:50%;background:${t.board};border:2px solid ${t.yellow};display:inline-block;"></span>${t.name}</button>`).join('')}
+        </div>
+        <div class="divider"></div>
+        <label class="between sm"><span>OLED Black background</span><input type="checkbox" ${s.oledBlack?'checked':''} onchange="db.settings.oledBlack=this.checked;saveData();applyTheme();render();"/></label>
+        <div class="divider"></div>
+        <div class="xs mute">CHALK FIGURE — tap it on Today to flip Training / Rest</div>
+        <div class="grid-4">
+          ${FIGURE_STYLES.map(([id,lbl]) => `<button class="fig-btn ${(s.figureStyle||'lifter')===id?'active':''}" onclick="db.settings.figureStyle='${id}';saveData();render();">${chalkFigureSvg(id, true, 34)}<span>${lbl}</span></button>`).join('')}
+        </div>
+        <div class="divider"></div>
+        <label class="between sm"><span>Draw food photos in chalk</span><input type="checkbox" ${s.illustrate?'checked':''} onchange="db.settings.illustrate=this.checked;saveData();"/></label>
+      </div>`;
+  }
   if (ui.meSection === 'gemini') {
     const col = ui.geminiOk === true ? 'var(--ok)' : ui.geminiOk === false ? 'var(--f)' : 'var(--c)';
     return `${back}<div class="between" style="margin-bottom:10px;"><h2 class="title" style="font-size:26px;margin:0;">Gemini AI</h2><span class="xs" style="color:${col};font-weight:700;">${esc(ui.geminiStatus)}</span></div>
@@ -1140,6 +1313,7 @@ function toggleReviewTag(tg) {
 }
 
 function render() {
+  applyTheme();
   const view = document.getElementById('view');
   view.innerHTML = ui.tab === 'today' ? renderToday() : ui.tab === 'trends' ? renderTrends() : renderMe();
   renderOverlays();

@@ -1,4 +1,4 @@
-const CACHE = 'chalkbites-pwa-v1';
+const CACHE = 'chalkbites-pwa-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -7,8 +7,8 @@ const ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon-180.png',
-  './fonts/cabin_sketch_bold.ttf',
-  './fonts/patrick_hand.ttf',
+  './fonts/caveat_brush.ttf',
+  './fonts/schoolbell.ttf',
 ];
 
 self.addEventListener('install', (e) => {
