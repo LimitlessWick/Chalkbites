@@ -101,6 +101,11 @@
 - Updated `ChalkbitesWidget.kt` and `ShareSummary.kt` to automatically match the active Chalked theme (and OLED Black on the widget).
 - Bumped `versionCode = 11`, `versionName = "1.1.0"`.
 
+## v1.1.1: Launch crash hotfix
+- Fixed `UnknownFormatConversionException` crash on app launch in `HeroSummaryCard` (`ui/Components.kt`) where `"%,d / %,d kcal · $pct%".format(...)` left an unescaped trailing `%` inside the format string.
+- Scanned all other `.format()` calls across the codebase and confirmed no other format-string bugs exist.
+- Bumped `versionCode = 12`, `versionName = "1.1.1"`.
+
 
 
 

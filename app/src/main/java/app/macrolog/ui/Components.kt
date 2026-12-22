@@ -210,7 +210,7 @@ fun HeroSummaryCard(
                     )
                 }
                 Text(
-                    "%,d / %,d kcal · $pct%".format(eatenKcal.toInt(), goalKcal),
+                    "%,d / %,d kcal".format(eatenKcal.toInt(), goalKcal) + " · $pct%",
                     fontSize = 13.sp,
                     color = p.mute,
                 )
