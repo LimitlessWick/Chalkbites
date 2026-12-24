@@ -106,6 +106,16 @@
 - Scanned all other `.format()` calls across the codebase and confirmed no other format-string bugs exist.
 - Bumped `versionCode = 12`, `versionName = "1.1.1"`.
 
+## v1.2.0: Interactive upgrades (reactive figure, confetti, streaks, quick-adjust & chart scrubbing)
+- **Reactive Chalk Figure (`ui/ChalkFigure.kt`):** added 4 mood states reacting to daily progress (`<30%` ready/hungry, `30–89%` fueling/lifting, `90–105%` celebrating flex with sparkles, `>105%` sweat drop). Tap the figure on **Today** for a haptic tap and smart remaining-protein/kcal tip.
+- **Chalk-dust confetti (`ui/ChalkConfetti.kt`):** celebratory burst when crossing 100% of your daily protein target.
+- **Animated rolling counter & eased bars (`ui/Components.kt`):** smooth rolling kcal left readout and eased macro pill / progress bar fills.
+- **7-day streak dots & Milestone Stamps:** added `StreakDotsRow` on **Today** and live Milestone Stamps (**Streak**, **Protein days**, **Total meals**) in **Trends**.
+- **Smarter one-tap logging (`ui/HomeScreen.kt`, `MacroViewModel.kt`):** added **`Fill the gap`** chip launching Gemini suggestions, **`½×` / `1½×`** quick serving scale pills, and **swipe-right to Copy** on meal rows.
+- **Interactive Trends day inspector:** tapping any bar in **Trends** shows that day's exact kcal, P/C/F, and Workout/Rest badge with an **Open** button.
+- **Haptics & celebrations toggle:** persisted `soundEffects` in DataStore and added the switch in **Me › Theme & Figure**.
+- Bumped `versionCode = 13`, `versionName = "1.2.0"`.
+
 
 
 

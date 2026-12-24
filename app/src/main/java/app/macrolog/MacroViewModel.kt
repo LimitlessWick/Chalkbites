@@ -838,6 +838,39 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
         message = "Copied ${meal.name} to today"
     }
 
+    val totalMealCount: StateFlow<Int> = dao.totalMealCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val loggedDateSet: StateFlow<Set<String>> = dao.loggedDates(LocalDate.now().toString())
+        .map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /** Quick-adjust a saved meal's serving size (e.g. 0.5x or 1.5x) right from the Today list. */
+    fun scaleMeal(meal: Meal, factor: Double) = viewModelScope.launch {
+        if (factor <= 0.0) return@launch
+        val scaledItems = runCatching { json.decodeFromString(itemsSerializer, meal.itemsJson) }
+            .getOrDefault(emptyList())
+            .map {
+                it.copy(
+                    grams = (it.grams * factor).roundToInt().toDouble(),
+                    kcal = (it.kcal * factor).roundToInt().toDouble(),
+                    protein = (it.protein * factor).roundToInt().toDouble(),
+                    carbs = (it.carbs * factor).roundToInt().toDouble(),
+                    fat = (it.fat * factor).roundToInt().toDouble(),
+                )
+            }
+        val updated = meal.copy(
+            kcal = (meal.kcal * factor).roundToInt().coerceAtLeast(1),
+            protein = (meal.protein * factor).roundToInt().coerceAtLeast(0),
+            carbs = (meal.carbs * factor).roundToInt().coerceAtLeast(0),
+            fat = (meal.fat * factor).roundToInt().coerceAtLeast(0),
+            itemsJson = if (scaledItems.isNotEmpty()) json.encodeToString(itemsSerializer, scaledItems) else meal.itemsJson,
+        )
+        dao.insert(updated)
+        pushToHealth(listOf(updated))
+        refreshWidget()
+    }
+
     suspend fun searchMeals(query: String): List<QuickItem> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()

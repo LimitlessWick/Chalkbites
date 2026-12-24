@@ -117,6 +117,9 @@ interface MealDao {
     @Query("SELECT DISTINCT date FROM meals WHERE date <= :today ORDER BY date DESC LIMIT 1000")
     fun loggedDates(today: String): Flow<List<String>>
 
+    @Query("SELECT COUNT(*) FROM meals")
+    fun totalMealCount(): Flow<Int>
+
     @Query("SELECT * FROM meals WHERE date >= :from ORDER BY createdAt DESC LIMIT 80")
     fun recent(from: String): Flow<List<Meal>>
 

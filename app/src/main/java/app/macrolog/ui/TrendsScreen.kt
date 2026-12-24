@@ -143,21 +143,68 @@ fun TrendsScreen(vm: MacroViewModel, onBack: () -> Unit, onOpenDay: (LocalDate) 
                 }
             }
 
+            val totalMeals by vm.totalMealCount.collectAsStateWithLifecycle()
+            val proteinHitDays = logged.count { d -> (byDate[d]?.protein ?: 0) >= (goals[d]?.goals?.protein ?: Int.MAX_VALUE) }
+            var selectedDay by remember(range) { mutableStateOf(logged.lastOrNull() ?: today) }
+
             val calories: @Composable () -> Unit = {
             SoftCard {
                 Text("Calories", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = p.ink)
-                Text("Yellow marks show each day's goal. Tap a day to open it.", fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(bottom = 10.dp))
+                Text("Tap any bar to inspect that day's macros.", fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(bottom = 8.dp))
+                val sd = selectedDay.takeIf { it in days } ?: today
+                val st = byDate[sd]
+                val sg = goals[sd]
+                if (sg != null) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(p.soft)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "${dayName(sd)} · ${if (sg.training) "Training" else "Rest"}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (sg.training) p.carbs else p.protein,
+                            )
+                            Text(
+                                "${st?.kcal ?: 0} / ${sg.goals.kcal} kcal · ${st?.protein ?: 0}P ${st?.carbs ?: 0}C ${st?.fat ?: 0}F",
+                                fontSize = 13.sp,
+                                color = p.ink,
+                            )
+                        }
+                        Pill(onClick = { onOpenDay(sd) }) {
+                            Text("Open", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.ink)
+                        }
+                    }
+                }
                 CalorieChart(
                     days = days,
                     values = days.map { byDate[it]?.kcal ?: 0 },
                     goals = days.map { goals[it]!!.goals.kcal },
                     training = days.map { goals[it]!!.training },
-                    onTap = onOpenDay,
+                    onTap = { selectedDay = it },
                 )
                 Text(
                     "Training days: $trainingCount of $range" + if (workoutDays.isNotEmpty()) " · ${workoutDays.count { it >= from }} with a workout" else "",
                     fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(top = 8.dp),
                 )
+            }
+            }
+            val milestones: @Composable () -> Unit = {
+            SoftCard {
+                Text("Milestone stamps", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = p.ink)
+                Text("Earned automatically as you log.", fontSize = 13.sp, color = p.mute, modifier = Modifier.padding(bottom = 10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    StatTile("Streak", "${streak}d", if (streak >= 7) "Stamp earned!" else "Goal: 7d", Modifier.weight(1f))
+                    StatTile("Protein", "$proteinHitDays", if (proteinHitDays >= 5) "Stamp earned!" else "Days hit", Modifier.weight(1f))
+                    StatTile("Meals", "$totalMeals", if (totalMeals >= 30) "Stamp earned!" else "Goal: 30", Modifier.weight(1f))
+                }
             }
             }
             val macros: @Composable () -> Unit = {
@@ -168,12 +215,13 @@ fun TrendsScreen(vm: MacroViewModel, onBack: () -> Unit, onOpenDay: (LocalDate) 
                     fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(bottom = 10.dp),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MacroBar("Protein", avg { byDate[it]!!.protein.toDouble() }, avg { goals[it]!!.goals.protein.toDouble() }.roundToInt().coerceAtLeast(1), ProteinColor)
-                    MacroBar("Carbs", avg { byDate[it]!!.carbs.toDouble() }, avg { goals[it]!!.goals.carbs.toDouble() }.roundToInt().coerceAtLeast(1), CarbsColor)
-                    MacroBar("Fat", avg { byDate[it]!!.fat.toDouble() }, avg { goals[it]!!.goals.fat.toDouble() }.roundToInt().coerceAtLeast(1), FatColor)
+                    MacroBar("Protein", avg { byDate[it]!!.protein.toDouble() }, avg { goals[it]!!.goals.protein.toDouble() }.roundToInt().coerceAtLeast(1), p.protein)
+                    MacroBar("Carbs", avg { byDate[it]!!.carbs.toDouble() }, avg { goals[it]!!.goals.carbs.toDouble() }.roundToInt().coerceAtLeast(1), p.carbs)
+                    MacroBar("Fat", avg { byDate[it]!!.fat.toDouble() }, avg { goals[it]!!.goals.fat.toDouble() }.roundToInt().coerceAtLeast(1), p.fat)
                 }
             }
             }
+            milestones()
             val weight: @Composable () -> Unit = {
             if (weights.size >= 1) {
                 val lb = s.weightUnit == "lb"

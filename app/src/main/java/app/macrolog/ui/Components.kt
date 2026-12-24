@@ -27,6 +27,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,7 +116,7 @@ fun ChalkLedge(modifier: Modifier = Modifier) {
     )
 }
 
-/** Compact colored macro pill with dashed chalk border and inner progress bar. */
+/** Compact colored macro pill with dashed chalk border and animated inner progress bar. */
 @Composable
 fun MacroPill(
     label: String,
@@ -125,8 +126,13 @@ fun MacroPill(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalPalette.current
-    val frac = if (goal > 0) (value / goal).toFloat().coerceIn(0f, 1f) else 0f
-    val pct = (frac * 100f).roundToInt()
+    val targetFrac = if (goal > 0) (value / goal).toFloat().coerceIn(0f, 1f) else 0f
+    val frac by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = targetFrac,
+        animationSpec = androidx.compose.animation.core.tween(420),
+        label = "macroPillBar",
+    )
+    val pct = (targetFrac * 100f).roundToInt()
     val radius = 13.dp
     Column(
         modifier
@@ -161,7 +167,57 @@ fun MacroPill(
     }
 }
 
-/** Hero remaining-calories card with reactive chalk figure, progress bar, and 3-column macro pills. */
+/** Compact 7-day chalk checkmark row + streak badge for Today. */
+@Composable
+fun StreakDotsRow(
+    loggedDates: Set<String>,
+    streak: Int,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalPalette.current
+    val today = java.time.LocalDate.now()
+    val days = (6L downTo 0L).map { today.minusDays(it) }
+    val dayFmt = java.time.format.DateTimeFormatter.ofPattern("EEEEE")
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            days.forEach { d ->
+                val done = d.toString() in loggedDates
+                val isToday = d == today
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(if (done) p.carbs else p.soft)
+                        .then(if (isToday && !done) Modifier.border(1.5.dp, p.carbs, CircleShape) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (done) "✓" else d.format(dayFmt),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (done) p.btnInk else p.mute,
+                    )
+                }
+            }
+        }
+        Text(
+            if (streak == 1) "1d streak" else "${streak}d streak",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = p.carbs,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(p.soft)
+                .padding(horizontal = 9.dp, vertical = 3.dp),
+        )
+    }
+}
+
+/** Hero remaining-calories card with animated rolling kcal, reactive chalk figure + tap tip, and 3-column macro pills. */
 @Composable
 fun HeroSummaryCard(
     eatenKcal: Double,
@@ -174,26 +230,61 @@ fun HeroSummaryCard(
     goalFat: Int,
     training: Boolean,
     onToggleDay: () -> Unit,
+    onFigureTap: (() -> Unit)? = null,
+    tipText: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val p = LocalPalette.current
     val figureStyle = LocalFigureStyle.current
     val left = goalKcal - eatenKcal.toInt()
-    val frac = if (goalKcal > 0) (eatenKcal / goalKcal).toFloat().coerceIn(0f, 1f) else 0f
-    val pct = (frac * 100f).roundToInt()
-    val accent = if (left < 0) DangerColor else if (training) p.carbs else p.protein
+    val animatedAbsLeft by androidx.compose.animation.core.animateIntAsState(
+        targetValue = if (left >= 0) left else -left,
+        animationSpec = androidx.compose.animation.core.tween(380),
+        label = "heroLeftNum",
+    )
+    val targetFrac = if (goalKcal > 0) (eatenKcal / goalKcal).toFloat().coerceIn(0f, 1f) else 0f
+    val frac by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = targetFrac,
+        animationSpec = androidx.compose.animation.core.tween(450),
+        label = "heroProgressBar",
+    )
+    val rawPct = if (goalKcal > 0) ((eatenKcal / goalKcal) * 100.0).roundToInt() else 0
+    val accent = when {
+        left < 0 -> DangerColor
+        training -> p.carbs
+        else -> p.protein
+    }
+    val mood = when {
+        rawPct < 30 -> "READY TO FUEL"
+        rawPct in 90..105 -> "GOAL NAILED!"
+        rawPct > 105 -> "A BIT OVER"
+        training -> "FUELING UP"
+        else -> "RECOVERING"
+    }
 
     SoftCard(modifier = modifier, padding = 16.dp) {
+        if (!tipText.isNullOrBlank()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(p.btn)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Text(tipText, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.btnInk)
+            }
+        }
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("REMAINING TODAY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.mute)
+                Text(mood, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.mute)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        "%,d".format(if (left >= 0) left else -left),
+                        "%,d".format(animatedAbsLeft),
                         fontSize = 38.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = ChalkTitleFont,
@@ -210,7 +301,7 @@ fun HeroSummaryCard(
                     )
                 }
                 Text(
-                    "%,d / %,d kcal".format(eatenKcal.toInt(), goalKcal) + " · $pct%",
+                    "%,d / %,d kcal".format(eatenKcal.toInt(), goalKcal) + " · $rawPct%",
                     fontSize = 13.sp,
                     color = p.mute,
                 )
@@ -219,11 +310,11 @@ fun HeroSummaryCard(
                 Modifier
                     .clip(RoundedCornerShape(16.dp))
                     .background(p.soft)
-                    .clickable(onClick = onToggleDay)
+                    .clickable { if (onFigureTap != null) onFigureTap() else onToggleDay() }
                     .padding(6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                ChalkFigure(style = figureStyle, training = training, size = 56.dp)
+                ChalkFigure(style = figureStyle, training = training, size = 56.dp, progressPct = rawPct)
             }
         }
         Spacer(Modifier.height(10.dp))

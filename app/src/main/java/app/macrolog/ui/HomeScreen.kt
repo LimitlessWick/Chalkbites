@@ -120,6 +120,8 @@ fun HomeScreen(
     val plan by vm.plan.collectAsStateWithLifecycle()
     val day by vm.day.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val streak by vm.streak.collectAsStateWithLifecycle()
+    val loggedDates by vm.loggedDateSet.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -127,6 +129,21 @@ fun HomeScreen(
     var quickAdd by remember { mutableStateOf(false) }
     var suggestOpen by remember { mutableStateOf(false) }
     var quickMacrosOpen by remember { mutableStateOf(false) }
+    var burstKey by remember { mutableStateOf(0) }
+    var tipText by remember { mutableStateOf<String?>(null) }
+    var celebratedDay by rememberSaveable { mutableStateOf("") }
+
+    // Celebrate with chalk-dust confetti when daily protein goal is crossed.
+    LaunchedEffect(totals.protein, plan.goals.protein, day) {
+        val dayKey = day.toString()
+        if (plan.goals.protein > 0 && totals.protein >= plan.goals.protein && celebratedDay != dayKey && meals.isNotEmpty()) {
+            celebratedDay = dayKey
+            burstKey++
+            if (settings.soundEffects) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+        }
+    }
 
     LifecycleResumeEffect(Unit) {
         vm.refreshDayHealth()
@@ -137,6 +154,7 @@ fun HomeScreen(
     }
 
     var addSheetOpen by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snack) },
@@ -148,7 +166,10 @@ fun HomeScreen(
                 ) {
                     Box(
                         Modifier.size(64.dp).clip(CircleShape).background(p.btn)
-                            .clickable { addSheetOpen = true },
+                            .clickable {
+                                if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                addSheetOpen = true
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.Filled.Add, "Add a meal", tint = p.btnInk, modifier = Modifier.size(30.dp))
@@ -175,7 +196,7 @@ fun HomeScreen(
                         Modifier.clip(CircleShape)
                             .background(accent)
                             .clickable {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.toggleTraining()
                             }
                             .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -199,10 +220,47 @@ fun HomeScreen(
                     goalFat = plan.goals.fat,
                     training = plan.training,
                     onToggleDay = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         vm.toggleTraining()
                     },
+                    onFigureTap = {
+                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val leftP = (plan.goals.protein - totals.protein.toInt()).coerceAtLeast(0)
+                        val leftK = (plan.goals.kcal - totals.kcal.toInt()).coerceAtLeast(0)
+                        tipText = if (leftP > 0) {
+                            "${leftP}g protein left · ${leftK} kcal to go!"
+                        } else {
+                            "Protein target crushed (${totals.protein.toInt()}g)!"
+                        }
+                        if (leftP == 0) burstKey++
+                        scope.launch {
+                            kotlinx.coroutines.delay(3400)
+                            tipText = null
+                        }
+                    },
+                    tipText = tipText,
                 )
+        }
+        val streakRow: @Composable () -> Unit = {
+                StreakDotsRow(loggedDates = loggedDates, streak = streak)
+        }
+        val gapChip: @Composable () -> Unit = {
+                val leftK = (plan.goals.kcal - totals.kcal.toInt())
+                val leftP = (plan.goals.protein - totals.protein.toInt()).coerceAtLeast(0)
+                if (leftK > 60) {
+                    SoftCard(
+                        Modifier.clickable {
+                            if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            suggestOpen = true
+                        },
+                        padding = 12.dp,
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Fill the gap: need ${leftP}g P · $leftK kcal", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.carbs)
+                            Text("Ideas ›", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.carbs)
+                        }
+                    }
+                }
         }
         val mealsHeader: @Composable () -> Unit = {
                 Row(Modifier.padding(start = 4.dp, top = 6.dp), verticalAlignment = Alignment.Bottom) {
@@ -240,12 +298,13 @@ fun HomeScreen(
                     m.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         header()
                         dayRow()
+                        streakRow()
                         summary()
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
                         SoftCard(Modifier.weight(1f), padding = 10.dp) {
                             Text("Eaten today", fontSize = 12.sp, color = p.mute)
                             Text("${totals.kcal.toInt()} kcal", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = p.ink)
@@ -283,9 +342,24 @@ fun HomeScreen(
                         contentPadding = PaddingValues(bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        item { gapChip() }
                         item { mealsHeader() }
                         if (meals.isEmpty()) item { emptyCard() }
-                        else items(meals, key = { it.id }) { meal -> SwipeMealRow(meal, onOpen = { onEditMeal(meal) }) { remove(meal) } }
+                        else items(meals, key = { it.id }) { meal ->
+                            SwipeMealRow(
+                                meal = meal,
+                                onOpen = { onEditMeal(meal) },
+                                onScale = { f ->
+                                    if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.scaleMeal(meal, f)
+                                },
+                                onCopy = {
+                                    if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.duplicateToToday(meal)
+                                },
+                                onDelete = { remove(meal) },
+                            )
+                        }
                     }
                 }
             }
@@ -295,16 +369,34 @@ fun HomeScreen(
         } else {
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 8.dp, bottom = listBottom),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item { header() }
                 item { dayRow() }
+                item { streakRow() }
                 item { summary() }
+                item { gapChip() }
                 item { mealsHeader() }
                 if (meals.isEmpty()) item { emptyCard() }
-                else items(meals, key = { it.id }) { meal -> SwipeMealRow(meal, onOpen = { onEditMeal(meal) }) { remove(meal) } }
+                else items(meals, key = { it.id }) { meal ->
+                    SwipeMealRow(
+                        meal = meal,
+                        onOpen = { onEditMeal(meal) },
+                        onScale = { f ->
+                            if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            vm.scaleMeal(meal, f)
+                        },
+                        onCopy = {
+                            if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            vm.duplicateToToday(meal)
+                        },
+                        onDelete = { remove(meal) },
+                    )
+                }
             }
         }
+    }
+    ChalkConfetti(burstKey = burstKey)
     }
 
     if (addSheetOpen) {
@@ -649,36 +741,74 @@ fun Thumb(path: String?, name: String, sizeDp: Int, isArt: Boolean = path?.endsW
 }
 
 @Composable
-private fun MealRow(meal: Meal, onOpen: () -> Unit, @Suppress("UNUSED_PARAMETER") onDelete: () -> Unit) {
+private fun MealRow(
+    meal: Meal,
+    onOpen: () -> Unit,
+    onScale: (Double) -> Unit,
+    onCopy: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onDelete: () -> Unit,
+) {
     val p = LocalPalette.current
-    SoftCard(modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpen), padding = 12.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Thumb(meal.artPath ?: meal.photoPath, meal.name, 64, isArt = meal.artPath != null)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("${meal.type} · ${formatTime12h(meal.time)}", fontSize = 13.sp, color = p.mute)
-                Text(meal.name, fontSize = 18.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MacroTag(ProteinColor, "${meal.protein}g P")
-                    MacroTag(CarbsColor, "${meal.carbs}g C")
-                    MacroTag(FatColor, "${meal.fat}g F")
+    SoftCard(modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen), padding = 12.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Thumb(meal.artPath ?: meal.photoPath, meal.name, 58, isArt = meal.artPath != null)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("${meal.type} · ${formatTime12h(meal.time)}", fontSize = 12.sp, color = p.mute)
+                    Text(meal.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MacroTag(p.protein, "${meal.protein}g P")
+                        MacroTag(p.carbs, "${meal.carbs}g C")
+                        MacroTag(p.fat, "${meal.fat}g F")
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 4.dp)) {
+                    Text("${meal.kcal}", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink)
+                    Text("kcal", fontSize = 11.sp, color = p.mute)
                 }
             }
-            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 6.dp)) {
-                Text("${meal.kcal}", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink)
-                Text("kcal", fontSize = 12.sp, color = p.mute)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "½×", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.ink,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
+                        .clickable { onScale(0.5) }.padding(horizontal = 9.dp, vertical = 3.dp),
+                )
+                Text(
+                    "1½×", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.ink,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
+                        .clickable { onScale(1.5) }.padding(horizontal = 9.dp, vertical = 3.dp),
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "↻ Copy", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.protein,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
+                        .clickable { onCopy() }.padding(horizontal = 9.dp, vertical = 3.dp),
+                )
             }
         }
     }
 }
 
-/** Swipe a meal to the left to delete it (Undo comes up below). Screen readers get a Delete action. */
+/** Swipe left to delete (Undo comes up below), swipe right to copy to today. Screen readers get custom actions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SwipeMealRow(meal: Meal, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun SwipeMealRow(
+    meal: Meal,
+    onOpen: () -> Unit,
+    onScale: (Double) -> Unit,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+) {
     val p = LocalPalette.current
     val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { v -> if (v == SwipeToDismissBoxValue.EndToStart) { onDelete(); true } else false },
+        confirmValueChange = { v ->
+            when (v) {
+                SwipeToDismissBoxValue.EndToStart -> { onDelete(); true }
+                SwipeToDismissBoxValue.StartToEnd -> { onCopy(); false }
+                else -> false
+            }
+        },
     )
     LaunchedEffect(meal) {
         if (state.currentValue != SwipeToDismissBoxValue.Settled) {
@@ -687,23 +817,29 @@ private fun SwipeMealRow(meal: Meal, onOpen: () -> Unit, onDelete: () -> Unit) {
     }
     SwipeToDismissBox(
         state = state,
-        enableDismissFromStartToEnd = false,
+        enableDismissFromStartToEnd = true,
         modifier = Modifier.semantics {
-            customActions = listOf(CustomAccessibilityAction("Delete ${meal.name}") { onDelete(); true })
+            customActions = listOf(
+                CustomAccessibilityAction("Copy ${meal.name}") { onCopy(); true },
+                CustomAccessibilityAction("Delete ${meal.name}") { onDelete(); true },
+            )
         },
         backgroundContent = {
+            val isCopy = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
             Box(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(FatColor).padding(horizontal = 22.dp),
-                contentAlignment = Alignment.CenterEnd,
+                Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
+                    .background(if (isCopy) p.protein else p.fat)
+                    .padding(horizontal = 22.dp),
+                contentAlignment = if (isCopy) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.DeleteOutline, null, tint = p.btnInk)
-                    Text("Delete", color = p.btnInk, fontSize = 18.sp)
+                    if (!isCopy) Icon(Icons.Outlined.DeleteOutline, null, tint = p.btnInk)
+                    Text(if (isCopy) "↻ Copy" else "Delete", color = p.btnInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         },
     ) {
-        MealRow(meal, onOpen, onDelete)
+        MealRow(meal, onOpen, onScale, onCopy, onDelete)
     }
 }
 

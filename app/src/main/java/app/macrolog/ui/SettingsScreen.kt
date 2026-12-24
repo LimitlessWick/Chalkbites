@@ -492,6 +492,12 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                     "Pure black board background while keeping each theme's glow.",
                     s.oledBlack,
                 ) { vm.saveSettings(s.copy(oledBlack = it), quiet = true) }
+                Spacer(Modifier.height(10.dp))
+                SwitchRow(
+                    "Haptics & celebrations",
+                    "Subtle taps on actions and confetti bursts when you hit protein.",
+                    s.soundEffects,
+                ) { vm.saveSettings(s.copy(soundEffects = it), quiet = true) }
                 Spacer(Modifier.height(14.dp))
                 CardTitle("Chalk figure")
                 Text("Tap the figure on Today to flip Training / Rest day poses.", fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(bottom = 8.dp))

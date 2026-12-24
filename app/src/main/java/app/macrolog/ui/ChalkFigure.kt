@@ -23,8 +23,8 @@ val FIGURE_STYLES: List<Pair<String, String>> = listOf(
 )
 
 /**
- * Hand-drawn chalk figure that reacts to Training vs. Rest day
- * and automatically adapts to the active Chalked theme palette.
+ * Hand-drawn chalk figure that reacts to Training vs. Rest day AND daily progress percentage:
+ * <30% ready/hungry · 30-89% fueling/lifting · 90-105% goal nailed (sparkles) · >105% slightly over (sweat drop).
  */
 @Composable
 fun ChalkFigure(
@@ -32,16 +32,86 @@ fun ChalkFigure(
     training: Boolean,
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
+    progressPct: Int = 55,
 ) {
     val p = LocalPalette.current
     val strokeColor = p.ink
-    val accent = if (training) p.carbs else p.protein
+    val accent = when {
+        progressPct > 105 -> p.fat
+        progressPct >= 90 -> p.carbs
+        training -> p.carbs
+        else -> p.protein
+    }
 
     Canvas(modifier.size(size)) {
         val s = this.size.minDimension / 64f
         val mainStroke = Stroke(width = 2.6f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
         val thinStroke = Stroke(width = 2.0f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
         val accentStroke = Stroke(width = 3.0f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+        // Goal-nailed sparkles overlay
+        if (progressPct in 90..105) {
+            drawCircle(p.carbs, radius = 2.2f * s, center = Offset(11f * s, 12f * s))
+            drawCircle(p.carbs, radius = 2.0f * s, center = Offset(53f * s, 12f * s))
+            drawCircle(p.carbs, radius = 2.4f * s, center = Offset(32f * s, 5f * s))
+        }
+        // Slightly-over sweat drop
+        if (progressPct > 105) {
+            val drop = Path().apply {
+                moveTo(46f * s, 13f * s)
+                quadraticTo(50f * s, 19f * s, 46f * s, 22f * s)
+                quadraticTo(42f * s, 19f * s, 46f * s, 13f * s)
+                close()
+            }
+            drawPath(drop, color = p.protein)
+        }
+
+        // Hungry/ready universal pose for human figures when below 30%
+        if (progressPct < 30 && style != "badge") {
+            drawCircle(strokeColor, radius = 5.5f * s, center = Offset(32f * s, 19f * s), style = mainStroke)
+            drawLine(strokeColor, Offset(32f * s, 25f * s), Offset(32f * s, 42f * s), strokeWidth = 2.6f * s, cap = StrokeCap.Round)
+            drawLine(strokeColor, Offset(21f * s, 33f * s), Offset(32f * s, 30f * s), strokeWidth = 2.6f * s, cap = StrokeCap.Round)
+            drawLine(strokeColor, Offset(32f * s, 30f * s), Offset(43f * s, 33f * s), strokeWidth = 2.6f * s, cap = StrokeCap.Round)
+            drawLine(strokeColor, Offset(32f * s, 42f * s), Offset(25f * s, 56f * s), strokeWidth = 2.6f * s, cap = StrokeCap.Round)
+            drawLine(strokeColor, Offset(32f * s, 42f * s), Offset(39f * s, 56f * s), strokeWidth = 2.6f * s, cap = StrokeCap.Round)
+            val rumble = Path().apply {
+                moveTo(18f * s, 44f * s)
+                quadraticTo(32f * s, 39f * s, 46f * s, 44f * s)
+            }
+            drawPath(
+                rumble,
+                color = accent,
+                style = Stroke(width = 2.0f * s, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * s, 3f * s))),
+            )
+            return@Canvas
+        }
+
+        // Goal-nailed celebratory flex for human figures
+        if (progressPct in 90..105 && style != "badge") {
+            drawCircle(strokeColor, radius = 5.5f * s, center = Offset(32f * s, 19f * s), style = mainStroke)
+            val torso = Path().apply {
+                moveTo(22f * s, 29f * s)
+                quadraticTo(32f * s, 26f * s, 42f * s, 29f * s)
+                lineTo(39f * s, 44f * s)
+                lineTo(25f * s, 44f * s)
+                close()
+            }
+            drawPath(torso, color = strokeColor.copy(alpha = 0.14f))
+            drawPath(torso, color = strokeColor, style = mainStroke)
+            val leftArm = Path().apply {
+                moveTo(22f * s, 29f * s)
+                cubicTo(12f * s, 24f * s, 10f * s, 15f * s, 16f * s, 12f * s)
+            }
+            val rightArm = Path().apply {
+                moveTo(42f * s, 29f * s)
+                cubicTo(52f * s, 24f * s, 54f * s, 15f * s, 48f * s, 12f * s)
+            }
+            drawPath(leftArm, color = accent, style = accentStroke)
+            drawPath(rightArm, color = accent, style = accentStroke)
+            drawLine(strokeColor, Offset(27f * s, 44f * s), Offset(23f * s, 56f * s), strokeWidth = 2.6f * s, cap = StrokeCap.Round)
+            drawLine(strokeColor, Offset(37f * s, 44f * s), Offset(41f * s, 56f * s), strokeWidth = 2.6f * s, cap = StrokeCap.Round)
+            return@Canvas
+        }
 
         when (style) {
             "buff" -> {
