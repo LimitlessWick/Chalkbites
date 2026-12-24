@@ -484,7 +484,7 @@ fun HomeScreen(
         var qF by remember { mutableStateOf("") }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { quickMacrosOpen = false },
-            containerColor = p.card,
+            containerColor = p.panel,
             title = { Text("Quick macros", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, color = p.ink) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -536,7 +536,7 @@ fun HomeScreen(
         ModalBottomSheet(
             onDismissRequest = { suggestOpen = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = p.card,
+            containerColor = p.panel,
             contentColor = p.ink,
         ) {
             SuggestSheet(vm) { sg -> vm.logSuggestion(sg); suggestOpen = false }
@@ -547,7 +547,7 @@ fun HomeScreen(
         ModalBottomSheet(
             onDismissRequest = { quickAdd = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = p.card,
+            containerColor = p.panel,
             contentColor = p.ink,
         ) {
             QuickAddSheet(vm) { item -> vm.quickLog(item); quickAdd = false }

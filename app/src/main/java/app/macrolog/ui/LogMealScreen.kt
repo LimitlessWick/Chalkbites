@@ -141,7 +141,7 @@ fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, startMode: String? = null
     if (labelChooser) {
         AlertDialog(
             onDismissRequest = { labelChooser = false },
-            containerColor = p.card,
+            containerColor = p.panel,
             title = { Text("Scan a nutrition label", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, color = p.ink) },
             text = { Text("Get the whole label in frame, straight on. Gemini AI reads the per-serving numbers and adds them as an item.", color = p.mute) },
             confirmButton = {

@@ -116,6 +116,10 @@
 - **Haptics & celebrations toggle:** persisted `soundEffects` in DataStore and added the switch in **Me › Theme & Figure**.
 - Bumped `versionCode = 13`, `versionName = "1.2.0"`.
 
+## v1.2.1: Solid modal & dialog backgrounds
+- Switched **What should I eat?**, **Quick add**, **Quick macros**, **Scan a nutrition label**, and the launch update banner from translucent `p.card` to solid opaque `p.panel` so background content never bleeds through.
+- Bumped `versionCode = 14`, `versionName = "1.2.1"`.
+
 
 
 

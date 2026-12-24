@@ -224,7 +224,7 @@ private fun AppShell(
                                 .statusBarsPadding()
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(p.card)
+                                .background(p.panel)
                                 .border(1.5.dp, p.carbs, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
