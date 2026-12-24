@@ -790,24 +790,104 @@ function renderMacroBars(totals, goal) {
   </div>`;
 }
 
+function playChalkTap(freq = 320) {
+  if (db.settings.soundEffects === false) return;
+  try {
+    const ac = window.__cbAudio || (window.__cbAudio = new (window.AudioContext || window.webkitAudioContext)());
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(freq, ac.currentTime);
+    o.frequency.exponentialRampToValueAtTime(95, ac.currentTime + 0.045);
+    g.gain.setValueAtTime(0.07, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.05);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.055);
+  } catch {}
+}
+function burstPwaConfetti() {
+  if (db.settings.soundEffects === false) return;
+  let cv = document.getElementById('pwa-confetti');
+  if (!cv) {
+    cv = document.createElement('canvas');
+    cv.id = 'pwa-confetti';
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:55;';
+    document.body.appendChild(cv);
+  }
+  cv.width = window.innerWidth; cv.height = window.innerHeight;
+  const ctx = cv.getContext('2d');
+  const t = getTheme(db.settings.themeId);
+  const cols = [t.yellow, t.blue, t.pink, t.chalk];
+  const parts = Array.from({ length: 42 }, () => ({
+    x: cv.width * 0.72 + (Math.random() - 0.5) * 30, y: 120,
+    vx: (Math.random() - 0.5) * 8, vy: -Math.random() * 6 - 2,
+    r: 2.5 + Math.random() * 3.5, col: cols[Math.floor(Math.random() * cols.length)], life: 1,
+  }));
+  (function tick() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    let alive = false;
+    parts.forEach(p => {
+      if (p.life <= 0) return; alive = true;
+      p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.life -= 0.024;
+      ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.col;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    if (alive) requestAnimationFrame(tick); else ctx.clearRect(0, 0, cv.width, cv.height);
+  })();
+}
+function scaleMealById(id, factor) {
+  const m = db.meals.find(x => x.id === id); if (!m) return;
+  const prevP = sumMeals(mealsFor(m.date)).protein;
+  const gp = dayGoals(m.date).protein;
+  m.kcal = Math.max(1, Math.round(m.kcal * factor));
+  m.protein = Math.max(0, Math.round(m.protein * factor));
+  m.carbs = Math.max(0, Math.round(m.carbs * factor));
+  m.fat = Math.max(0, Math.round(m.fat * factor));
+  saveData(); playChalkTap(factor > 1 ? 360 : 220);
+  if (prevP < gp && sumMeals(mealsFor(m.date)).protein >= gp) { burstPwaConfetti(); showToast('Protein goal hit!'); }
+  render();
+}
+function copyMealToToday(id) {
+  const m = db.meals.find(x => x.id === id); if (!m) return;
+  const copy = { ...m, id: Date.now() + Math.floor(Math.random()*999), date: todayIso(), time: nowHHMM() };
+  db.meals.push(copy); saveData(); playChalkTap(390);
+  showToast(`Copied ${m.name}`); render();
+}
+function tapPwaFigure() {
+  const totals = sumMeals(mealsFor(ui.day));
+  const goal = dayGoals(ui.day);
+  const lp = Math.max(0, goal.protein - totals.protein);
+  const lk = Math.max(0, goal.kcal - totals.kcal);
+  playChalkTap(420);
+  ui.figTip = lp > 0 ? `${lp}g protein left · ${lk} kcal to go!` : `Protein crushed (${totals.protein}g/${goal.protein}g)!`;
+  if (lp === 0) burstPwaConfetti();
+  render();
+  clearTimeout(window.__figTipTimer);
+  window.__figTipTimer = setTimeout(() => { ui.figTip = null; render(); }, 3400);
+}
+
 function renderToday() {
   const meals = mealsFor(ui.day);
   const totals = sumMeals(meals);
   const goal = dayGoals(ui.day);
   const training = isTrainingDay(ui.day);
   const left = goal.kcal - totals.kcal;
-  const pct = goal.kcal > 0 ? Math.min(100, Math.round((totals.kcal / goal.kcal) * 100)) : 0;
+  const rawPct = goal.kcal > 0 ? Math.round((totals.kcal / goal.kcal) * 100) : 0;
+  const pct = Math.min(100, rawPct);
   const accent = left < 0 ? 'var(--f)' : (training ? 'var(--c)' : 'var(--p)');
+  const mood = rawPct < 30 ? 'READY TO FUEL' : (rawPct >= 90 && rawPct <= 105 ? 'GOAL NAILED!' : (rawPct > 105 ? 'A BIT OVER' : (training ? 'FUELING UP' : 'RECOVERING')));
+  const today = todayIso();
+  const days7 = Array.from({ length: 7 }, (_, i) => shiftIso(today, i - 6));
+  const loggedSet = new Set(db.meals.map(m => m.date));
+  const streak = calcStreak();
+  const lp = Math.max(0, goal.protein - totals.protein);
   const pill = (lbl, val, g, col) => {
     const fp = g > 0 ? Math.min(100, Math.round((val / g) * 100)) : 0;
     return `<div class="macro-pill" style="border-color:${col};">
       <div class="between" style="font-size:10px;font-weight:700;color:${col};"><span>${lbl}</span><span>${fp}%</span></div>
       <div style="font-size:16px;font-weight:700;margin-top:2px;">${val}<span class="xs mute">/${g}g</span></div>
-      <div style="height:5px;border-radius:99px;background:var(--chip);margin-top:5px;overflow:hidden;"><div style="height:100%;width:${fp}%;background:${col};border-radius:99px;"></div></div>
+      <div style="height:5px;border-radius:99px;background:var(--chip);margin-top:5px;overflow:hidden;"><div style="height:100%;width:${fp}%;background:${col};border-radius:99px;transition:width .35s ease;"></div></div>
     </div>`;
   };
   return `
-    <div class="between" style="margin-bottom:10px;">
+    <div class="between" style="margin-bottom:8px;">
       <h1 class="title" style="font-size:30px;margin:0;"><span class="chalk-underline">${dayTitle(ui.day)}</span></h1>
       <div class="row sm mute" style="gap:4px;">
         <button class="pill" style="border:none;padding:4px 8px;" onclick="shiftDay(-1)">‹</button>
@@ -815,22 +895,33 @@ function renderToday() {
         <button class="pill" style="border:none;padding:4px 8px;" onclick="shiftDay(1)">›</button>
       </div>
     </div>
+    <div class="between" style="margin-bottom:10px;">
+      <div style="display:flex;gap:5px;">
+        ${days7.map(d => {
+          const ok = loggedSet.has(d);
+          const lbl = new Date(d + 'T12:00').toLocaleDateString('en-US', { weekday: 'narrow' });
+          return `<span style="width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;background:${ok?'var(--c)':'var(--soft)'};color:${ok?'var(--btn-ink)':'var(--mute)'};border:${!ok&&d===today?'1.5px dashed var(--c)':'none'};">${ok?'✓':lbl}</span>`;
+        }).join('')}
+      </div>
+      <span style="font-size:11px;font-weight:700;color:var(--c);background:var(--soft);padding:3px 9px;border-radius:999px;">${streak}d streak</span>
+    </div>
     <div class="card" style="padding:15px;">
+      ${ui.figTip ? `<div style="background:var(--btn);color:var(--btn-ink);font-size:12px;font-weight:700;padding:5px 10px;border-radius:10px;margin-bottom:8px;">${esc(ui.figTip)}</div>` : ''}
       <div class="between" style="align-items:center;gap:12px;">
         <div>
-          <div class="xs mute" style="font-weight:700;letter-spacing:.05em;">REMAINING TODAY</div>
+          <div class="xs mute" style="font-weight:700;letter-spacing:.05em;">${mood}</div>
           <div style="display:flex;align-items:baseline;gap:6px;margin-top:2px;">
             <span class="title" style="font-size:40px;line-height:1;color:${left>=0?'var(--ink)':'var(--f)'};">${Math.abs(left).toLocaleString()}</span>
             <span class="title" style="font-size:18px;color:${accent};">${left>=0?'left':'over'}</span>
           </div>
-          <div class="xs mute" style="margin-top:3px;">${totals.kcal.toLocaleString()} / ${goal.kcal.toLocaleString()} kcal · ${pct}% · <span style="color:${accent};font-weight:700;">${training?'Training':'Rest'}</span></div>
+          <div class="xs mute" style="margin-top:3px;">${totals.kcal.toLocaleString()} / ${goal.kcal.toLocaleString()} kcal · ${rawPct}% · <span style="color:${accent};font-weight:700;cursor:pointer;" onclick="toggleTraining()">${training?'Training':'Rest'}</span></div>
         </div>
-        <button onclick="toggleTraining()" title="Tap to toggle Training / Rest" style="background:var(--soft);border:1.5px dashed var(--line);border-radius:16px;padding:6px;cursor:pointer;flex-shrink:0;">
+        <button onclick="tapPwaFigure()" title="Tap Chalk Figure for a tip" style="background:var(--soft);border:1.5px dashed var(--line);border-radius:16px;padding:6px;cursor:pointer;flex-shrink:0;">
           ${chalkFigureSvg(db.settings.figureStyle || 'lifter', training, 56)}
         </button>
       </div>
       <div style="height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:10px 0 12px;">
-        <div style="height:100%;width:${pct}%;background:${accent};border-radius:99px;transition:width .25s ease;"></div>
+        <div style="height:100%;width:${pct}%;background:${accent};border-radius:99px;transition:width .35s ease;"></div>
       </div>
       <div class="grid-3">
         ${pill('PROTEIN', totals.protein, goal.protein, 'var(--p)')}
@@ -838,6 +929,7 @@ function renderToday() {
         ${pill('FAT', totals.fat, goal.fat, 'var(--f)')}
       </div>
     </div>
+    ${left > 60 ? `<button class="card between" style="width:100%;margin-top:10px;padding:11px 13px;cursor:pointer;border-color:var(--c);color:var(--c);font-family:inherit;font-size:13px;font-weight:700;" onclick="openSheet('suggest')"><span>Fill the gap: need ${lp}g P · ${left} kcal</span><span>Ideas ›</span></button>` : ''}
     <div class="between" style="margin:18px 2px 8px;">
       <span class="title" style="font-size:21px;">Meals</span>
       <span class="xs mute">${meals.length} logged · tap to edit</span>
@@ -846,17 +938,26 @@ function renderToday() {
       ${meals.length === 0
         ? `<div class="card mute" style="text-align:center;padding:22px;">Nothing logged yet. Tap <strong>+</strong> to snap or add a meal.</div>`
         : meals.map(m => `
-          <div class="card row" style="padding:10px;cursor:pointer;" onclick="openEditReview(${m.id})">
-            <div class="thumb">${m.photoDataUrl && !db.settings.illustrate ? `<img src="${m.photoDataUrl}"/>` : (m.artSvg ? m.artSvg : (m.photoDataUrl ? `<img src="${m.photoDataUrl}"/>` : '🍽'))}</div>
-            <div style="flex:1;min-width:0;">
-              <div class="truncate" style="font-size:17px;font-weight:700;">${esc(m.name)}</div>
-              <div class="xs mute">${esc(m.type)} · ${format12h(m.time)} · <span style="color:var(--p);">${m.protein}P</span> <span style="color:var(--c);">${m.carbs}C</span> <span style="color:var(--f);">${m.fat}F</span></div>
+          <div class="card" style="padding:10px;cursor:pointer;" onclick="openEditReview(${m.id})">
+            <div class="row">
+              <div class="thumb">${m.photoDataUrl && !db.settings.illustrate ? `<img src="${m.photoDataUrl}"/>` : (m.artSvg ? m.artSvg : (m.photoDataUrl ? `<img src="${m.photoDataUrl}"/>` : '🍽'))}</div>
+              <div style="flex:1;min-width:0;">
+                <div class="truncate" style="font-size:17px;font-weight:700;">${esc(m.name)}</div>
+                <div class="xs mute">${esc(m.type)} · ${format12h(m.time)} · <span style="color:var(--p);">${m.protein}P</span> <span style="color:var(--c);">${m.carbs}C</span> <span style="color:var(--f);">${m.fat}F</span></div>
+              </div>
+              <div style="text-align:right;flex-shrink:0;">
+                <div class="title" style="font-size:20px;line-height:1;">${m.kcal}</div>
+                <div class="xs mute">kcal</div>
+              </div>
+              <button style="background:none;border:none;color:var(--f);font-size:16px;padding:6px;cursor:pointer;" onclick="event.stopPropagation();deleteMealById(${m.id});">✕</button>
             </div>
-            <div style="text-align:right;flex-shrink:0;">
-              <div class="title" style="font-size:20px;line-height:1;">${m.kcal}</div>
-              <div class="xs mute">kcal</div>
+            <div class="between" style="margin-top:8px;">
+              <div style="display:flex;gap:6px;">
+                <button class="pill" style="padding:2px 9px;font-size:11px;border:none;background:var(--soft);" onclick="event.stopPropagation();scaleMealById(${m.id},0.5);">½×</button>
+                <button class="pill" style="padding:2px 9px;font-size:11px;border:none;background:var(--soft);" onclick="event.stopPropagation();scaleMealById(${m.id},1.5);">1½×</button>
+              </div>
+              <button class="pill" style="padding:2px 9px;font-size:11px;border:none;background:var(--soft);color:var(--p);" onclick="event.stopPropagation();copyMealToToday(${m.id});">↻ Copy</button>
             </div>
-            <button style="background:none;border:none;color:var(--f);font-size:16px;padding:6px;cursor:pointer;" onclick="event.stopPropagation();deleteMealById(${m.id});">✕</button>
           </div>`).join('')}
     </div>`;
 }
@@ -1009,6 +1110,7 @@ function renderMe() {
         </div>
         <div class="divider"></div>
         <label class="between sm"><span>OLED Black background</span><input type="checkbox" ${s.oledBlack?'checked':''} onchange="db.settings.oledBlack=this.checked;saveData();applyTheme();render();"/></label>
+        <label class="between sm"><span>Sound &amp; celebrations</span><input type="checkbox" ${s.soundEffects!==false?'checked':''} onchange="db.settings.soundEffects=this.checked;saveData();"/></label>
         <div class="divider"></div>
         <div class="xs mute">CHALK FIGURE — tap it on Today to flip Training / Rest</div>
         <div class="grid-4">
