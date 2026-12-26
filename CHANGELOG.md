@@ -138,6 +138,10 @@
 - **iPhone PWA (`pwa/index.html`, `chalkbites-pwa-v6`):** upgraded `shareToday()` to render the cropped **Today macro card snapshot** (mood, big left/over number, Chalk Figure, calorie bar, P/C/F progress pills, and subtle watermark footer) instead of the square text-tile card.
 - Bumped `versionCode = 17`, `versionName = "1.2.4"`.
 
+## v1.2.5: Cleaner Today meal cards
+- Removed the duplicate inline **↻ Copy** chip (and unused `onCopy` / `onDelete` parameters) from `MealRow` in `HomeScreen.kt` since swipe-right to Copy and swipe-left to Delete (plus Copy/Delete inside the meal editor and accessibility actions) are already built in.
+- Bumped `versionCode = 18`, `versionName = "1.2.5"`.
+
 
 
 

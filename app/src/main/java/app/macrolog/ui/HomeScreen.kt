@@ -820,8 +820,6 @@ private fun MealRow(
     meal: Meal,
     onOpen: () -> Unit,
     onScale: (Double) -> Unit,
-    onCopy: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onDelete: () -> Unit,
 ) {
     val p = LocalPalette.current
     SoftCard(modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen), padding = 12.dp) {
@@ -853,12 +851,6 @@ private fun MealRow(
                     "1½×", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.ink,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
                         .clickable { onScale(1.5) }.padding(horizontal = 9.dp, vertical = 3.dp),
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "↻ Copy", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.protein,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
-                        .clickable { onCopy() }.padding(horizontal = 9.dp, vertical = 3.dp),
                 )
             }
         }
@@ -914,7 +906,7 @@ private fun SwipeMealRow(
             }
         },
     ) {
-        MealRow(meal, onOpen, onScale, onCopy, onDelete)
+        MealRow(meal, onOpen, onScale)
     }
 }
 
