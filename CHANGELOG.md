@@ -133,6 +133,11 @@
 - Added `shareDailySummary()` (Android, refactored with shared `renderAndShareChalkCard()` in `ShareSummary.kt`) and `shareToday()` (PWA, refactored with shared `drawAndShareChalkCard()` in `pwa/index.html`, cache `chalkbites-pwa-v5`) rendering a themed 1080×1080 daily PNG card with calories, left/over, streak, and protein/carbs/fat vs goals.
 - Bumped `versionCode = 16`, `versionName = "1.2.3"`.
 
+## v1.2.4: Exact macro card snapshot share
+- **Android (`HomeScreen.kt`, `ShareSummary.kt`):** **Share today** now captures Today's live `HeroSummaryCard` pixel-for-pixel via Compose `rememberGraphicsLayer()` and wraps it in a matching Chalked board frame with a subtle dashed divider and watermark footer (`Today · Dec 26 · Training/Rest · Xd streak` / `Chalkbites`), falling back seamlessly to `shareDailySummary()` if capture fails.
+- **iPhone PWA (`pwa/index.html`, `chalkbites-pwa-v6`):** upgraded `shareToday()` to render the cropped **Today macro card snapshot** (mood, big left/over number, Chalk Figure, calorie bar, P/C/F progress pills, and subtle watermark footer) instead of the square text-tile card.
+- Bumped `versionCode = 17`, `versionName = "1.2.4"`.
+
 
 
 

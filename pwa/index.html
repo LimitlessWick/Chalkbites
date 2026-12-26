@@ -1084,26 +1084,156 @@ function shareSummary(avgK, onTarget, streak, p, c, f, tDays, totalDays) {
 
 function shareToday(kcal, goalK, p, gp, c, gc, f, gf, streak, training) {
   const t = getTheme(db.settings.themeId);
+  const oled = !!db.settings.oledBlack && !t.light;
+  const bg = oled ? '#000000' : t.board;
+  const panel = oled ? '#050505' : t.panel;
+  const mute = `rgba(${t.rgb},${t.light ? 0.66 : 0.68})`;
+  const line = `rgba(${t.rgb},0.30)`;
+  const accent = training ? t.yellow : t.blue;
   const left = goalK - kcal;
+  const rawPct = goalK > 0 ? Math.round((kcal / goalK) * 100) : 0;
+  const pct = Math.min(100, Math.max(0, rawPct));
+  const mood = rawPct < 30 ? 'JUST STARTING' : rawPct <= 89 ? 'ON TRACK' : rawPct <= 105 ? 'LOCKED IN' : 'OVER TARGET';
   const label = dayTitle(ui.day);
   const dayType = training ? 'Training day' : 'Rest day';
-  drawAndShareChalkCard({
-    subtitle: `${label} · ${shortDate(ui.day)} · ${dayType}`,
-    tiles: [
-      ['KCAL', kcal.toLocaleString(), t.chalk],
-      [left >= 0 ? 'LEFT' : 'OVER', Math.abs(left).toLocaleString(), left >= 0 ? t.yellow : t.pink],
-      ['STREAK', streak + ' d', t.blue],
-    ],
-    macrosTitle: `DAILY MACROS (GOAL: ${goalK.toLocaleString()} KCAL)`,
-    macros: [
-      [`Protein / ${gp}g`, p + 'g', t.blue],
-      [`Carbs / ${gc}g`, c + 'g', t.yellow],
-      [`Fat / ${gf}g`, f + 'g', t.pink],
-    ],
-    fileName: 'chalkbites-today.png',
-    shareTitle: `Chalkbites ${label}`,
-    toast: 'Daily card saved',
+
+  const W = 1080, H = 690;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const roundRect = (x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+
+  // Board background + subtle glows
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = t.glow1; ctx.beginPath(); ctx.arc(170, 80, 380, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = t.glow2; ctx.beginPath(); ctx.arc(930, 620, 400, 0, Math.PI * 2); ctx.fill();
+
+  // Outer dashed card frame
+  ctx.fillStyle = oled ? '#070709' : t.board;
+  roundRect(28, 28, W - 56, H - 56, 36); ctx.fill();
+  ctx.strokeStyle = line; ctx.lineWidth = 4; ctx.setLineDash([18, 10]); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Top section: mood + big left/over number
+  ctx.textAlign = 'left';
+  ctx.fillStyle = mute; ctx.font = 'bold 26px "Schoolbell", system-ui, sans-serif';
+  ctx.fillText(`${mood} · ${dayType.toUpperCase()}`, 76, 106);
+
+  const bigNum = Math.abs(left).toLocaleString();
+  ctx.fillStyle = left >= 0 ? t.chalk : t.pink;
+  ctx.font = 'bold 124px "Caveat Brush", system-ui, sans-serif';
+  ctx.fillText(bigNum, 76, 224);
+  const numW = ctx.measureText(bigNum).width;
+
+  ctx.fillStyle = accent;
+  ctx.font = 'bold 50px "Caveat Brush", system-ui, sans-serif';
+  ctx.fillText(left >= 0 ? 'left' : 'over', 92 + numW, 218);
+
+  ctx.fillStyle = mute;
+  ctx.font = '32px "Schoolbell", system-ui, sans-serif';
+  ctx.fillText(`${kcal.toLocaleString()} / ${goalK.toLocaleString()} kcal · ${rawPct}%`, 76, 276);
+
+  // Chalk Figure badge container
+  const figX = W - 246, figY = 76, figS = 170;
+  ctx.fillStyle = panel;
+  roundRect(figX, figY, figS, figS, 30); ctx.fill();
+  ctx.strokeStyle = line; ctx.lineWidth = 3.5; ctx.setLineDash([12, 8]); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Calorie progress bar
+  const barX = 76, barY = 316, barW = W - 152, barH = 26;
+  ctx.fillStyle = panel; roundRect(barX, barY, barW, barH, 13); ctx.fill();
+  ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.stroke();
+  if (pct > 0) {
+    ctx.fillStyle = accent;
+    roundRect(barX, barY, Math.max(barH, (barW * pct) / 100), barH, 13); ctx.fill();
+  }
+
+  // 3 Macro pills
+  const pills = [
+    ['PROTEIN', p, gp, t.blue],
+    ['CARBS', c, gc, t.yellow],
+    ['FAT', f, gf, t.pink],
+  ];
+  const gap = 22, pW = (W - 152 - gap * 2) / 3, pY = 374, pH = 166;
+  pills.forEach(([lbl, val, goal, col], i) => {
+    const px = 76 + i * (pW + gap);
+    const mp = goal > 0 ? Math.min(100, Math.round((val / goal) * 100)) : 0;
+    ctx.fillStyle = panel; roundRect(px, pY, pW, pH, 24); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 3.5; ctx.stroke();
+
+    ctx.textAlign = 'left'; ctx.fillStyle = col;
+    ctx.font = 'bold 24px "Schoolbell", system-ui, sans-serif';
+    ctx.fillText(lbl, px + 24, pY + 42);
+    ctx.textAlign = 'right';
+    ctx.fillText(`${mp}%`, px + pW - 24, pY + 42);
+
+    ctx.textAlign = 'left'; ctx.fillStyle = t.chalk;
+    ctx.font = 'bold 48px "Caveat Brush", system-ui, sans-serif';
+    ctx.fillText(`${val}g`, px + 24, pY + 102);
+    const vw = ctx.measureText(`${val}g`).width;
+    ctx.fillStyle = mute;
+    ctx.font = '26px "Schoolbell", system-ui, sans-serif';
+    ctx.fillText(`/ ${goal}g`, px + 34 + vw, pY + 100);
+
+    ctx.fillStyle = line; roundRect(px + 24, pY + 128, pW - 48, 12, 6); ctx.fill();
+    if (mp > 0) {
+      ctx.fillStyle = col;
+      roundRect(px + 24, pY + 128, Math.max(12, ((pW - 48) * mp) / 100), 12, 6); ctx.fill();
+    }
   });
+
+  // Dashed divider + watermark footer
+  ctx.strokeStyle = line; ctx.lineWidth = 2.5; ctx.setLineDash([14, 10]);
+  ctx.beginPath(); ctx.moveTo(76, 578); ctx.lineTo(W - 76, 578); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.textAlign = 'left'; ctx.fillStyle = mute;
+  ctx.font = '28px "Schoolbell", system-ui, sans-serif';
+  ctx.fillText(`${label} · ${shortDate(ui.day)} · ${streak}d streak`, 76, 628);
+  ctx.textAlign = 'right'; ctx.fillStyle = t.chalk;
+  ctx.font = 'bold 34px "Caveat Brush", system-ui, sans-serif';
+  ctx.fillText('Chalkbites', W - 76, 628);
+
+  const exportCanvas = () => {
+    canvas.toBlob(async (blob) => {
+      if (!blob) return;
+      const file = new File([blob], 'chalkbites-macros.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: `Chalkbites ${label}` }); return; } catch {}
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'chalkbites-macros.png'; a.click();
+      showToast('Macro card saved');
+    });
+  };
+
+  // Overlay active Chalk Figure SVG inside the badge (safe fallback if browser blocks SVG-to-canvas)
+  try {
+    const rawSvg = chalkFigureSvg(db.settings.figureStyle || 'lifter', training, 130)
+      .replaceAll('var(--ink)', t.chalk)
+      .replaceAll('var(--c)', t.yellow)
+      .replaceAll('var(--p)', t.blue);
+    const svgBlob = new Blob([rawSvg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      try { ctx.drawImage(img, figX + 20, figY + 20, 130, 130); } catch {}
+      URL.revokeObjectURL(url);
+      exportCanvas();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); exportCanvas(); };
+    img.src = url;
+  } catch {
+    exportCanvas();
+  }
 }
 
 function drawAndShareChalkCard({ subtitle, tiles, macrosTitle, macros, fileName, shareTitle, toast }) {

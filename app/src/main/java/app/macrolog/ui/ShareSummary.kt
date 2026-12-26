@@ -102,6 +102,85 @@ fun shareDailySummary(
     )
 }
 
+/**
+ * Wraps a live captured Bitmap of Today's HeroSummaryCard with matching Chalked board padding
+ * and a subtle watermark footer, then shares it as a tight cropped PNG.
+ */
+fun shareMacroCardSnapshot(
+    context: Context,
+    cardBitmap: Bitmap,
+    dayLabel: String,
+    training: Boolean,
+    streakDays: Int,
+    shareText: String,
+    themeId: String = "classic",
+    oledBlack: Boolean = false,
+) {
+    val spec = themeById(themeId)
+    val p = paletteFor(spec, oledBlack)
+    val bodyFace = runCatching { ResourcesCompat.getFont(context, R.font.schoolbell) }.getOrNull() ?: Typeface.DEFAULT
+    val titleFace = runCatching { ResourcesCompat.getFont(context, R.font.caveat_brush) }.getOrNull() ?: Typeface.DEFAULT_BOLD
+
+    val pad = (cardBitmap.width * 0.045f).toInt().coerceAtLeast(24)
+    val footerH = (cardBitmap.width * 0.085f).toInt().coerceAtLeast(56)
+    val outW = cardBitmap.width + pad * 2
+    val outH = cardBitmap.height + pad * 2 + footerH
+
+    val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    c.drawColor(p.bg.toArgb())
+
+    // Subtle radial glows matching Chalked's board lighting
+    val g1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.glow1.toArgb() }
+    val g2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.glow2.toArgb() }
+    c.drawCircle(outW * 0.16f, outH * 0.10f, outW * 0.42f, g1)
+    c.drawCircle(outW * 0.86f, outH * 0.90f, outW * 0.44f, g2)
+
+    // Draw the captured HeroSummaryCard bitmap
+    c.drawBitmap(cardBitmap, pad.toFloat(), pad.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG))
+
+    // Subtle dashed divider above the watermark footer
+    val divY = (pad + cardBitmap.height + (footerH * 0.24f))
+    val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.line.toArgb()
+        strokeWidth = 2.5f
+        style = Paint.Style.STROKE
+        pathEffect = DashPathEffect(floatArrayOf(14f, 10f), 0f)
+    }
+    c.drawLine(pad.toFloat(), divY, (outW - pad).toFloat(), divY, divPaint)
+
+    val dayType = if (training) "Training day" else "Rest day"
+    val baseY = pad + cardBitmap.height + footerH * 0.78f
+    val leftText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.mute.toArgb()
+        typeface = bodyFace
+        textSize = (outW * 0.030f).coerceIn(22f, 36f)
+        textAlign = Paint.Align.LEFT
+    }
+    val rightText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.ink.toArgb()
+        typeface = titleFace
+        textSize = (outW * 0.038f).coerceIn(28f, 44f)
+        textAlign = Paint.Align.RIGHT
+    }
+    c.drawText("$dayLabel · $dayType · ${streakDays}d streak", pad.toFloat(), baseY, leftText)
+    c.drawText("Chalkbites", (outW - pad).toFloat(), baseY, rightText)
+
+    val dir = File(context.cacheDir, "shares").apply { mkdirs() }
+    val outFile = File(dir, "chalkbites-macros.png")
+    FileOutputStream(outFile).use { bmp.compress(Bitmap.CompressFormat.PNG, 95, it) }
+    bmp.recycle()
+
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_TEXT, shareText)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    runCatching { context.startActivity(Intent.createChooser(intent, "Share macro card")) }
+}
+
 private fun renderAndShareChalkCard(
     context: Context,
     subtitle: String,
