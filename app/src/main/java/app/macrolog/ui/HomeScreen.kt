@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -74,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,6 +127,7 @@ fun HomeScreen(
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
     val totals = meals.totals()
     var quickAdd by remember { mutableStateOf(false) }
     var suggestOpen by remember { mutableStateOf(false) }
@@ -191,7 +194,12 @@ fun HomeScreen(
         }
         val dayRow: @Composable () -> Unit = {
                 val accent = if (plan.training) p.carbs else p.protein
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                val isToday = day == LocalDate.now()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Row(
                         Modifier.clip(CircleShape)
                             .background(accent)
@@ -205,6 +213,36 @@ fun HomeScreen(
                     ) {
                         Icon(if (plan.training) Icons.Outlined.FitnessCenter else Icons.Outlined.SelfImprovement, null, tint = p.btnInk, modifier = Modifier.size(16.dp))
                         Text(if (plan.training) "Training day" else "Rest day", color = p.btnInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(
+                        Modifier.clip(CircleShape)
+                            .background(p.panel)
+                            .border(1.5.dp, p.line, CircleShape)
+                            .clickable {
+                                if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                shareDailySummary(
+                                    context = context,
+                                    dayLabel = "${dayName(day)} · ${day.format(DAY_FMT)}",
+                                    training = plan.training,
+                                    eatenKcal = totals.kcal.roundToInt(),
+                                    goalKcal = plan.goals.kcal,
+                                    protein = totals.protein.roundToInt(),
+                                    goalProtein = plan.goals.protein,
+                                    carbs = totals.carbs.roundToInt(),
+                                    goalCarbs = plan.goals.carbs,
+                                    fat = totals.fat.roundToInt(),
+                                    goalFat = plan.goals.fat,
+                                    streakDays = streak,
+                                    themeId = settings.themeId,
+                                    oledBlack = settings.oledBlack,
+                                )
+                            }
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Outlined.Share, null, tint = p.ink, modifier = Modifier.size(15.dp))
+                        Text(if (isToday) "Share today" else "Share day", color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
         }

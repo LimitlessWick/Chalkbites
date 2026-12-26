@@ -900,6 +900,15 @@ function renderToday() {
       </div>
       <span style="font-size:11px;font-weight:700;color:var(--c);background:var(--soft);padding:3px 9px;border-radius:999px;">${streak}d streak</span>
     </div>
+    <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+      <button onclick="toggleTraining()" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;border:none;background:${accent};color:var(--btn-ink);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;">
+        ${training ? 'Training day' : 'Rest day'}
+      </button>
+      <button onclick="shareToday(${totals.kcal},${goal.kcal},${totals.protein},${goal.protein},${totals.carbs},${goal.carbs},${totals.fat},${goal.fat},${streak},${training?1:0})" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        ${ui.day === today ? 'Share today' : 'Share day'}
+      </button>
+    </div>
     <div class="card" style="padding:15px;">
       ${ui.figTip ? `<div style="background:var(--btn);color:var(--btn-ink);font-size:12px;font-weight:700;padding:5px 10px;border-radius:10px;margin-bottom:8px;">${esc(ui.figTip)}</div>` : ''}
       <div class="between" style="align-items:center;gap:12px;">
@@ -1062,6 +1071,43 @@ async function runWeeklyCheckIn() {
 
 function shareSummary(avgK, onTarget, streak, p, c, f, tDays, totalDays) {
   const t = getTheme(db.settings.themeId);
+  drawAndShareChalkCard({
+    subtitle: `${totalDays===7?'This Week':'This Month'} · ${tDays} of ${totalDays} training days`,
+    tiles: [['AVG KCAL', avgK?avgK.toLocaleString():'–', t.chalk], ['ON TARGET', onTarget, t.yellow], ['STREAK', streak+' d', t.blue]],
+    macrosTitle: 'AVERAGE DAILY MACROS',
+    macros: [['Protein', p+'g', t.blue], ['Carbs', c+'g', t.yellow], ['Fat', f+'g', t.pink]],
+    fileName: 'chalkbites-summary.png',
+    shareTitle: 'Chalkbites Summary',
+    toast: 'Summary image saved',
+  });
+}
+
+function shareToday(kcal, goalK, p, gp, c, gc, f, gf, streak, training) {
+  const t = getTheme(db.settings.themeId);
+  const left = goalK - kcal;
+  const label = dayTitle(ui.day);
+  const dayType = training ? 'Training day' : 'Rest day';
+  drawAndShareChalkCard({
+    subtitle: `${label} · ${shortDate(ui.day)} · ${dayType}`,
+    tiles: [
+      ['KCAL', kcal.toLocaleString(), t.chalk],
+      [left >= 0 ? 'LEFT' : 'OVER', Math.abs(left).toLocaleString(), left >= 0 ? t.yellow : t.pink],
+      ['STREAK', streak + ' d', t.blue],
+    ],
+    macrosTitle: `DAILY MACROS (GOAL: ${goalK.toLocaleString()} KCAL)`,
+    macros: [
+      [`Protein / ${gp}g`, p + 'g', t.blue],
+      [`Carbs / ${gc}g`, c + 'g', t.yellow],
+      [`Fat / ${gf}g`, f + 'g', t.pink],
+    ],
+    fileName: 'chalkbites-today.png',
+    shareTitle: `Chalkbites ${label}`,
+    toast: 'Daily card saved',
+  });
+}
+
+function drawAndShareChalkCard({ subtitle, tiles, macrosTitle, macros, fileName, shareTitle, toast }) {
+  const t = getTheme(db.settings.themeId);
   const oled = !!db.settings.oledBlack && !t.light;
   const bg = oled ? '#000000' : t.board;
   const panel = oled ? '#050505' : t.panel;
@@ -1081,9 +1127,8 @@ function shareSummary(avgK, onTarget, streak, p, c, f, tDays, totalDays) {
   ctx.fillStyle = t.chalk; ctx.font = 'bold 94px "Caveat Brush", system-ui, sans-serif';
   ctx.fillText('Chalkbites', 540, 190);
   ctx.fillStyle = mute; ctx.font = '40px "Schoolbell", system-ui, sans-serif';
-  ctx.fillText(`${totalDays===7?'This Week':'This Month'} · ${tDays} of ${totalDays} training days`, 540, 255);
+  ctx.fillText(subtitle, 540, 255);
   ctx.strokeStyle = line; ctx.lineWidth = 4; ctx.setLineDash([18, 10]);
-  const tiles = [['AVG KCAL', avgK?avgK.toLocaleString():'–', t.chalk], ['ON TARGET', onTarget, t.yellow], ['STREAK', streak+' d', t.blue]];
   tiles.forEach(([l,v,col],i) => {
     const x = 90 + i * 310;
     ctx.fillStyle = panel; ctx.fillRect(x, 330, 280, 200);
@@ -1092,23 +1137,23 @@ function shareSummary(avgK, onTarget, streak, p, c, f, tDays, totalDays) {
     ctx.fillStyle = col; ctx.font = 'bold 64px "Caveat Brush", system-ui, sans-serif'; ctx.fillText(v, x+140, 475);
   });
   ctx.fillStyle = panel; ctx.fillRect(90, 600, 900, 280); ctx.strokeRect(90, 600, 900, 280);
-  ctx.fillStyle = mute; ctx.font = '34px "Schoolbell", system-ui, sans-serif'; ctx.fillText('AVERAGE DAILY MACROS', 540, 665);
-  [['Protein', p+'g', t.blue], ['Carbs', c+'g', t.yellow], ['Fat', f+'g', t.pink]].forEach(([l,v,col],i) => {
+  ctx.fillStyle = mute; ctx.font = '32px "Schoolbell", system-ui, sans-serif'; ctx.fillText(macrosTitle, 540, 665);
+  macros.forEach(([l,v,col],i) => {
     const x = 240 + i * 300;
     ctx.fillStyle = col; ctx.font = 'bold 72px "Caveat Brush", system-ui, sans-serif'; ctx.fillText(v, x, 770);
-    ctx.fillStyle = mute; ctx.font = '32px "Schoolbell", system-ui, sans-serif'; ctx.fillText(l, x, 825);
+    ctx.fillStyle = mute; ctx.font = '28px "Schoolbell", system-ui, sans-serif'; ctx.fillText(l, x, 825);
   });
   ctx.fillStyle = mute; ctx.font = '28px "Schoolbell", system-ui, sans-serif';
   ctx.fillText(`${t.name} Board · Chalkbites`, 540, 975);
   ctx.setLineDash([]);
   canvas.toBlob(async (blob) => {
     if (!blob) return;
-    const file = new File([blob], 'chalkbites-summary.png', { type: 'image/png' });
+    const file = new File([blob], fileName, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Chalkbites Summary' }); return; } catch {}
+      try { await navigator.share({ files: [file], title: shareTitle }); return; } catch {}
     }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'chalkbites-summary.png'; a.click();
-    showToast('Summary image saved');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName; a.click();
+    showToast(toast);
   });
 }
 

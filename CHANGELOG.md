@@ -128,6 +128,11 @@
 - **Unit tests:** added `CoreLogicTest.kt` covering `GoalCalculator`, `DayPlan`, `formatTime12h`, and `AppUpdater.compareVersions`.
 - Bumped `versionCode = 15`, `versionName = "1.2.2"`.
 
+## v1.2.3: Share today pill & daily chalkboard card
+- Added a **Share today** (or **Share day** when viewing another date) pill next to the **Training day / Rest day** toggle on both Android (`HomeScreen.kt`) and iPhone PWA (`pwa/index.html`).
+- Added `shareDailySummary()` (Android, refactored with shared `renderAndShareChalkCard()` in `ShareSummary.kt`) and `shareToday()` (PWA, refactored with shared `drawAndShareChalkCard()` in `pwa/index.html`, cache `chalkbites-pwa-v5`) rendering a themed 1080×1080 daily PNG card with calories, left/over, streak, and protein/carbs/fat vs goals.
+- Bumped `versionCode = 16`, `versionName = "1.2.3"`.
+
 
 
 

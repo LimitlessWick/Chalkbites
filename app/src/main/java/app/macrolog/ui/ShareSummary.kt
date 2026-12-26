@@ -33,6 +33,87 @@ fun shareWeeklySummary(
     themeId: String = "classic",
     oledBlack: Boolean = false,
 ) {
+    val spec = themeById(themeId)
+    val p = paletteFor(spec, oledBlack)
+    renderAndShareChalkCard(
+        context = context,
+        subtitle = "$title Summary · $trainingDays of $totalDays training days",
+        tiles = listOf(
+            Triple("AVG KCAL", if (avgKcal > 0) "%,d".format(avgKcal) else "–", p.ink.toArgb()),
+            Triple("ON TARGET", onTarget, p.carbs.toArgb()),
+            Triple("STREAK", "$streakDays d", p.protein.toArgb()),
+        ),
+        macrosTitle = "AVERAGE DAILY MACROS",
+        macros = listOf(
+            Triple("Protein", "${avgProtein}g", p.protein.toArgb()),
+            Triple("Carbs", "${avgCarbs}g", p.carbs.toArgb()),
+            Triple("Fat", "${avgFat}g", p.fat.toArgb()),
+        ),
+        fileName = "chalkbites-summary.png",
+        shareText = "My Chalkbites $title summary — avg $avgKcal kcal · $onTarget on target · $streakDays day streak",
+        chooserTitle = "Share weekly summary",
+        themeId = themeId,
+        oledBlack = oledBlack,
+    )
+}
+
+fun shareDailySummary(
+    context: Context,
+    dayLabel: String,
+    training: Boolean,
+    eatenKcal: Int,
+    goalKcal: Int,
+    protein: Int,
+    goalProtein: Int,
+    carbs: Int,
+    goalCarbs: Int,
+    fat: Int,
+    goalFat: Int,
+    streakDays: Int,
+    themeId: String = "classic",
+    oledBlack: Boolean = false,
+) {
+    val spec = themeById(themeId)
+    val p = paletteFor(spec, oledBlack)
+    val left = goalKcal - eatenKcal
+    val leftLabel = if (left >= 0) "LEFT" else "OVER"
+    val leftValue = "%,d".format(kotlin.math.abs(left))
+    val leftColor = if (left >= 0) p.carbs.toArgb() else p.fat.toArgb()
+    val dayType = if (training) "Training day" else "Rest day"
+    renderAndShareChalkCard(
+        context = context,
+        subtitle = "$dayLabel · $dayType",
+        tiles = listOf(
+            Triple("KCAL", "%,d".format(eatenKcal), p.ink.toArgb()),
+            Triple(leftLabel, leftValue, leftColor),
+            Triple("STREAK", "$streakDays d", p.protein.toArgb()),
+        ),
+        macrosTitle = "DAILY MACROS (GOAL: ${"%,d".format(goalKcal)} KCAL)",
+        macros = listOf(
+            Triple("Protein / ${goalProtein}g", "${protein}g", p.protein.toArgb()),
+            Triple("Carbs / ${goalCarbs}g", "${carbs}g", p.carbs.toArgb()),
+            Triple("Fat / ${goalFat}g", "${fat}g", p.fat.toArgb()),
+        ),
+        fileName = "chalkbites-today.png",
+        shareText = "My Chalkbites $dayLabel ($dayType) — $eatenKcal / $goalKcal kcal · ${protein}g P · ${carbs}g C · ${fat}g F · $streakDays day streak",
+        chooserTitle = "Share today",
+        themeId = themeId,
+        oledBlack = oledBlack,
+    )
+}
+
+private fun renderAndShareChalkCard(
+    context: Context,
+    subtitle: String,
+    tiles: List<Triple<String, String, Int>>,
+    macrosTitle: String,
+    macros: List<Triple<String, String, Int>>,
+    fileName: String,
+    shareText: String,
+    chooserTitle: String,
+    themeId: String,
+    oledBlack: Boolean,
+) {
     val size = 1080
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
@@ -82,14 +163,9 @@ fun shareWeeklySummary(
 
     ink.textSize = 98f
     c.drawText("Chalkbites", size / 2f, 190f, ink)
-    mute.textSize = 42f
-    c.drawText("$title Summary · $trainingDays of $totalDays training days", size / 2f, 255f, mute)
+    mute.textSize = 40f
+    c.drawText(subtitle, size / 2f, 255f, mute)
 
-    val tiles = listOf(
-        Triple("AVG KCAL", if (avgKcal > 0) "%,d".format(avgKcal) else "–", p.ink.toArgb()),
-        Triple("ON TARGET", onTarget, p.carbs.toArgb()),
-        Triple("STREAK", "$streakDays d", p.protein.toArgb()),
-    )
     val tileW = 290f
     val tileH = 210f
     val gap = 30f
@@ -111,20 +187,15 @@ fun shareWeeklySummary(
     val mRect = RectF(90f, 610f, size - 90f, 890f)
     c.drawRoundRect(mRect, 32f, 32f, cardPaint)
     c.drawRoundRect(mRect, 32f, 32f, cardStroke)
-    mute.textSize = 36f
-    c.drawText("AVERAGE DAILY MACROS", size / 2f, 675f, mute)
+    mute.textSize = 34f
+    c.drawText(macrosTitle, size / 2f, 675f, mute)
 
-    val macros = listOf(
-        Triple("Protein", "${avgProtein}g", p.protein.toArgb()),
-        Triple("Carbs", "${avgCarbs}g", p.carbs.toArgb()),
-        Triple("Fat", "${avgFat}g", p.fat.toArgb()),
-    )
     macros.forEachIndexed { i, (label, value, colorInt) ->
         val cx = mRect.left + (mRect.width() / 3f) * (i + 0.5f)
         ink.color = colorInt
         ink.textSize = 74f
         c.drawText(value, cx, 785f, ink)
-        mute.textSize = 34f
+        mute.textSize = 30f
         c.drawText(label, cx, 840f, mute)
     }
 
@@ -132,7 +203,7 @@ fun shareWeeklySummary(
     c.drawText("${spec.name} Board · Chalkbites", size / 2f, 975f, mute)
 
     val dir = File(context.cacheDir, "shares").apply { mkdirs() }
-    val outFile = File(dir, "chalkbites-summary.png")
+    val outFile = File(dir, fileName)
     FileOutputStream(outFile).use { bmp.compress(Bitmap.CompressFormat.PNG, 95, it) }
     bmp.recycle()
 
@@ -140,8 +211,8 @@ fun shareWeeklySummary(
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_TEXT, "My Chalkbites $title summary — avg $avgKcal kcal · $onTarget on target · $streakDays day streak")
+        putExtra(Intent.EXTRA_TEXT, shareText)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    runCatching { context.startActivity(Intent.createChooser(intent, "Share weekly summary")) }
+    runCatching { context.startActivity(Intent.createChooser(intent, chooserTitle)) }
 }
