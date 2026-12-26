@@ -71,8 +71,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -229,8 +231,8 @@ fun HomeScreen(
                                 val dayType = if (plan.training) "Training day" else "Rest day"
                                 val shareText = "My Chalkbites $label ($dayType) — ${totals.kcal.roundToInt()} / ${plan.goals.kcal} kcal · ${totals.protein.roundToInt()}g P · ${totals.carbs.roundToInt()}g C · ${totals.fat.roundToInt()}g F · $streak day streak"
                                 scope.launch {
-                                    val captured = runCatching { macroCardLayer.toImageBitmap().asAndroidBitmap() }.getOrNull()
-                                    if (captured != null) {
+                                    val ok = runCatching {
+                                        val captured = macroCardLayer.toImageBitmap().asAndroidBitmap()
                                         shareMacroCardSnapshot(
                                             context = context,
                                             cardBitmap = captured,
@@ -241,7 +243,8 @@ fun HomeScreen(
                                             themeId = settings.themeId,
                                             oledBlack = settings.oledBlack,
                                         )
-                                    } else {
+                                    }.isSuccess
+                                    if (!ok) {
                                         shareDailySummary(
                                             context = context,
                                             dayLabel = label,
@@ -911,7 +914,25 @@ private fun SwipeMealRow(
             }
         },
     ) {
-        Box(Modifier.clip(RoundedCornerShape(16.dp)).background(p.panel)) {
+        val frostedBorder = Color.White.copy(alpha = if (p.isLight) 0.42f else 0.16f)
+        val frostedSheenTop = Color.White.copy(alpha = if (p.isLight) 0.28f else 0.12f)
+        val frostedSheenBot = p.panel.copy(alpha = if (p.isLight) 0.72f else 0.56f)
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(p.panel.copy(alpha = if (p.isLight) 0.80f else 0.74f))
+                .border(1.dp, frostedBorder, RoundedCornerShape(16.dp)),
+        ) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .blur(18.dp)
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(frostedSheenTop, Color.Transparent, frostedSheenBot),
+                        ),
+                    ),
+            )
             MealRow(meal, onOpen, onScale)
         }
     }

@@ -146,6 +146,11 @@
 - Fixed `SwipeMealRow` (`HomeScreen.kt`) where the red/pink `"Delete"` `backgroundContent` stayed visible behind translucent `SoftCard` meal cards even when settled (overlapping `kcal`). It now stays empty when `dismissDirection == Settled`, and `MealRow` gets a solid `p.panel` backing so swipe colors never muddy card text while dragging.
 - Bumped `versionCode = 19`, `versionName = "1.2.6"`.
 
+## v1.2.7: Fix Share today crash & frosted blur meal cards
+- **Crash fix (`ShareSummary.kt`, `HomeScreen.kt`):** fixed the **Share today** force-close caused by drawing a `HARDWARE`-backed Compose `ImageBitmap` directly onto a software `Canvas`. Now safely copies to `ARGB_8888` before drawing and wraps `shareMacroCardSnapshot()` in `runCatching` with automatic fallback to `shareDailySummary()`.
+- **Frosted glass meal cards (`HomeScreen.kt`, `pwa/index.html`):** styled Today's logged meal cards with a frosted blurred surface (blurred sheen layer + translucent `p.panel` tint + crisp rim highlight on Android; `backdrop-filter: blur(14px)` on PWA `chalkbites-pwa-v7`). Kept `SwipeMealRow`'s Delete background hidden when settled so nothing bleeds through.
+- Bumped `versionCode = 20`, `versionName = "1.2.7"`.
+
 
 
 

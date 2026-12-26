@@ -136,8 +136,14 @@ fun shareMacroCardSnapshot(
     c.drawCircle(outW * 0.16f, outH * 0.10f, outW * 0.42f, g1)
     c.drawCircle(outW * 0.86f, outH * 0.90f, outW * 0.44f, g2)
 
+    // Convert hardware-backed Compose capture to a software ARGB_8888 bitmap before drawing
+    val isHardware = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+        cardBitmap.config == Bitmap.Config.HARDWARE
+    val softCard = if (isHardware) cardBitmap.copy(Bitmap.Config.ARGB_8888, false) else cardBitmap
+
     // Draw the captured HeroSummaryCard bitmap
-    c.drawBitmap(cardBitmap, pad.toFloat(), pad.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG))
+    c.drawBitmap(softCard, pad.toFloat(), pad.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG))
+    if (softCard !== cardBitmap) softCard.recycle()
 
     // Subtle dashed divider above the watermark footer
     val divY = (pad + cardBitmap.height + (footerH * 0.24f))

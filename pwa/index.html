@@ -942,7 +942,7 @@ function renderToday() {
       ${meals.length === 0
         ? `<div class="card mute" style="text-align:center;padding:22px;">Nothing logged yet. Tap <strong>+</strong> to snap or add a meal.</div>`
         : meals.map(m => `
-          <div class="card" style="padding:10px;cursor:pointer;" onclick="openEditReview(${m.id})">
+          <div class="card" style="padding:10px;cursor:pointer;background:color-mix(in srgb,var(--panel) 62%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,0.14);box-shadow:0 6px 20px rgba(0,0,0,0.16);" onclick="openEditReview(${m.id})">
             <div class="row">
               <div class="thumb">${m.photoDataUrl && !db.settings.illustrate ? `<img src="${m.photoDataUrl}"/>` : (m.artSvg ? m.artSvg : (m.photoDataUrl ? `<img src="${m.photoDataUrl}"/>` : '🍽'))}</div>
               <div style="flex:1;min-width:0;">
