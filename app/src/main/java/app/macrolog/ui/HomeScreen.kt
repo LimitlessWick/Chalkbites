@@ -892,21 +892,28 @@ private fun SwipeMealRow(
             )
         },
         backgroundContent = {
-            val isCopy = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            Box(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
-                    .background(if (isCopy) p.protein else p.fat)
-                    .padding(horizontal = 22.dp),
-                contentAlignment = if (isCopy) Alignment.CenterStart else Alignment.CenterEnd,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!isCopy) Icon(Icons.Outlined.DeleteOutline, null, tint = p.btnInk)
-                    Text(if (isCopy) "↻ Copy" else "Delete", color = p.btnInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            val dir = state.dismissDirection
+            if (dir == SwipeToDismissBoxValue.Settled) {
+                Spacer(Modifier.fillMaxSize())
+            } else {
+                val isCopy = dir == SwipeToDismissBoxValue.StartToEnd
+                Box(
+                    Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
+                        .background(if (isCopy) p.protein else p.fat)
+                        .padding(horizontal = 22.dp),
+                    contentAlignment = if (isCopy) Alignment.CenterStart else Alignment.CenterEnd,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (!isCopy) Icon(Icons.Outlined.DeleteOutline, null, tint = p.btnInk)
+                        Text(if (isCopy) "↻ Copy" else "Delete", color = p.btnInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         },
     ) {
-        MealRow(meal, onOpen, onScale)
+        Box(Modifier.clip(RoundedCornerShape(16.dp)).background(p.panel)) {
+            MealRow(meal, onOpen, onScale)
+        }
     }
 }
 

@@ -142,6 +142,10 @@
 - Removed the duplicate inline **↻ Copy** chip (and unused `onCopy` / `onDelete` parameters) from `MealRow` in `HomeScreen.kt` since swipe-right to Copy and swipe-left to Delete (plus Copy/Delete inside the meal editor and accessibility actions) are already built in.
 - Bumped `versionCode = 18`, `versionName = "1.2.5"`.
 
+## v1.2.6: Fix Delete swipe background bleeding through meal cards
+- Fixed `SwipeMealRow` (`HomeScreen.kt`) where the red/pink `"Delete"` `backgroundContent` stayed visible behind translucent `SoftCard` meal cards even when settled (overlapping `kcal`). It now stays empty when `dismissDirection == Settled`, and `MealRow` gets a solid `p.panel` backing so swipe colors never muddy card text while dragging.
+- Bumped `versionCode = 19`, `versionName = "1.2.6"`.
+
 
 
 
