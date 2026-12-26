@@ -104,18 +104,6 @@ fun ChalkUnderlineTitle(
     }
 }
 
-/** Chalked's wooden chalk ledge divider. */
-@Composable
-fun ChalkLedge(modifier: Modifier = Modifier) {
-    val p = LocalPalette.current
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(5.dp)
-            .background(Brush.verticalGradient(listOf(p.ledge1, p.ledge2)))
-    )
-}
-
 /** Compact colored macro pill with dashed chalk border and animated inner progress bar. */
 @Composable
 fun MacroPill(
@@ -440,34 +428,6 @@ fun MacroBar(label: String, value: Double, goal: Int, color: Color) {
         Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(p.soft)) {
             Box(Modifier.fillMaxWidth(frac).height(10.dp).clip(CircleShape).background(color))
-        }
-    }
-}
-
-@Composable
-fun CalorieRing(value: Double, goal: Int, modifier: Modifier = Modifier) {
-    val p = LocalPalette.current
-    val frac = if (goal > 0) (value / goal).toFloat().coerceIn(0f, 1f) else 0f
-    val over = value > goal
-    Box(modifier.size(148.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(148.dp)) {
-            val stroke = 12.dp.toPx()
-            val inset = stroke / 2
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            drawArc(p.soft, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-            drawArc(
-                if (over) DangerColor else p.btn, -90f, 360f * frac, false, Offset(inset, inset), arcSize,
-                style = Stroke(stroke, cap = StrokeCap.Round),
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("%,d".format(value.toInt()), fontSize = 32.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink)
-            Text("of %,d kcal".format(goal), fontSize = 12.sp, color = p.mute)
-            val left = goal - value.toInt()
-            Text(
-                if (left >= 0) "%,d left".format(left) else "%,d over".format(-left),
-                fontSize = 12.sp, color = if (left >= 0) p.mute else DangerColor,
-            )
         }
     }
 }

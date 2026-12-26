@@ -287,6 +287,16 @@ fun HomeScreen(
                 if (r == SnackbarResult.ActionPerformed) vm.restore(meal) else vm.forgetPhoto(meal)
             }
         }
+        val scaleWithUndo: (Meal, Double) -> Unit = { meal, factor ->
+            if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            val prev = meal.copy()
+            vm.scaleMeal(meal, factor)
+            val label = if (factor < 1.0) "½×" else "1½×"
+            scope.launch {
+                val r = snack.showSnackbar("${meal.name} set to $label", "Undo", duration = SnackbarDuration.Short)
+                if (r == SnackbarResult.ActionPerformed) vm.restore(prev)
+            }
+        }
         val fold = LocalFold.current
         val tabletop = fold.tabletopHingeTopPx != null
         val listBottom = pad.calculateBottomPadding() + 140.dp
@@ -349,10 +359,7 @@ fun HomeScreen(
                             SwipeMealRow(
                                 meal = meal,
                                 onOpen = { onEditMeal(meal) },
-                                onScale = { f ->
-                                    if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    vm.scaleMeal(meal, f)
-                                },
+                                onScale = { f -> scaleWithUndo(meal, f) },
                                 onCopy = {
                                     if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     vm.duplicateToToday(meal)
@@ -382,10 +389,7 @@ fun HomeScreen(
                     SwipeMealRow(
                         meal = meal,
                         onOpen = { onEditMeal(meal) },
-                        onScale = { f ->
-                            if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            vm.scaleMeal(meal, f)
-                        },
+                        onScale = { f -> scaleWithUndo(meal, f) },
                         onCopy = {
                             if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             vm.duplicateToToday(meal)

@@ -120,6 +120,14 @@
 - Switched **What should I eat?**, **Quick add**, **Quick macros**, **Scan a nutrition label**, and the launch update banner from translucent `p.card` to solid opaque `p.panel` so background content never bleeds through.
 - Bumped `versionCode = 14`, `versionName = "1.2.1"`.
 
+## v1.2.2: Remove wood ledge, cleanup, Undo on scaling, PWA parity & unit tests
+- **Removed wood chalkboard ledge** on both Android (`MainActivity.kt`, `Components.kt`) and iPhone PWA (`pwa/index.html`), replacing it with a clean subtle `1px`/`1dp` divider.
+- **Cleanup:** removed unused `cabin_sketch_bold.ttf` and `patrick_hand.ttf` from both Android and PWA (~940 KB saved), and removed unused `CalorieRing` from `Components.kt`.
+- **Undo on `½×` / `1½×`:** scaling a meal from **Today** now shows an **Undo** snackbar that restores the exact previous macros.
+- **PWA Share Card & Trends parity:** updated `shareSummary()` to use the active Chalked theme + `Caveat Brush` / `Schoolbell` fonts, and added the interactive **tap-a-bar day inspector** + **Milestone Stamps** in `pwa/index.html` (`chalkbites-pwa-v4`).
+- **Unit tests:** added `CoreLogicTest.kt` covering `GoalCalculator`, `DayPlan`, `formatTime12h`, and `AppUpdater.compareVersions`.
+- Bumped `versionCode = 15`, `versionName = "1.2.2"`.
+
 
 
 

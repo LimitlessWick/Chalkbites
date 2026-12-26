@@ -341,14 +341,14 @@ private fun AppShell(
                                 Icon(Icons.Filled.Add, "Add meal", tint = p.btnInk, modifier = Modifier.size(26.dp))
                             }
                         }
-                        Box(Modifier.width(2.dp).fillMaxHeight().background(p.ledge1))
+                        Box(Modifier.width(1.dp).fillMaxHeight().background(p.line))
                     }
                     tabContent(Modifier.weight(1f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     tabContent(Modifier.weight(1f).fillMaxWidth())
-                    app.macrolog.ui.ChalkLedge()
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
                     Row(
                         Modifier.fillMaxWidth().background(p.panel).navigationBarsPadding().height(68.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,

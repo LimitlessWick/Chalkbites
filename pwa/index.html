@@ -120,14 +120,10 @@
       border-radius: 12px; padding: 10px 12px; outline: none;
     }
     .input:focus, textarea:focus, select:focus { border-color: var(--c); }
-    .chalk-ledge {
-      position: fixed; left: 0; right: 0;
-      bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 21;
-      height: 5px; background: linear-gradient(180deg, var(--ledge1), var(--ledge2));
-    }
     .tabbar {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
       background: var(--tab);
+      border-top: 1px solid var(--line);
       padding-bottom: env(safe-area-inset-bottom);
       display: flex; justify-content: center;
     }
@@ -227,7 +223,6 @@
 
   <button id="fab" class="fab" aria-label="Add meal" onclick="openSheet('add')">+</button>
 
-  <div class="chalk-ledge"></div>
   <nav class="tabbar">
     <div class="tabbar-inner">
       <button class="tab-btn active" id="tab-today" onclick="setTab('today')"><span class="tab-ind"></span><span style="font-size:18px;line-height:1;">◎</span><span>Today</span></button>
@@ -968,19 +963,25 @@ function renderTrends() {
   for (let i = n - 1; i >= 0; i--) days.push(shiftIso(todayIso(), -i));
   const stats = days.map(d => {
     const ms = mealsFor(d); const t = sumMeals(ms); const g = dayGoals(d);
-    return { d, count: ms.length, kcal: t.kcal, p: t.protein, c: t.carbs, f: t.fat, goal: g.kcal, train: isTrainingDay(d) };
+    return { d, count: ms.length, kcal: t.kcal, p: t.protein, c: t.carbs, f: t.fat, goal: g.kcal, pGoal: g.protein, train: isTrainingDay(d) };
   });
   const logged = stats.filter(x => x.count > 0);
   const avg = f => logged.length ? Math.round(logged.reduce((a,x)=>a+f(x),0)/logged.length) : 0;
   const avgK = avg(x=>x.kcal), avgP = avg(x=>x.p), avgC = avg(x=>x.c), avgF = avg(x=>x.f);
   const onTarget = logged.filter(x => Math.abs(x.kcal - x.goal) <= x.goal * 0.1).length;
+  const proteinHitDays = logged.filter(x => x.p >= x.pGoal).length;
+  const totalMeals = db.meals.length;
   const streak = calcStreak();
   const maxV = Math.max(2500, ...stats.map(x => Math.max(x.kcal, x.goal)));
   const tCount = stats.filter(x => x.train).length;
+  if (!ui.selectedTrendDay || !days.includes(ui.selectedTrendDay)) {
+    ui.selectedTrendDay = logged.length ? logged[logged.length - 1].d : todayIso();
+  }
+  const sel = stats.find(x => x.d === ui.selectedTrendDay) || stats[stats.length - 1];
 
   return `
     <div class="between" style="margin-bottom:10px;">
-      <h1 class="title" style="font-size:28px;margin:0;">${n===7?'This week':'This month'}</h1>
+      <h1 class="title" style="font-size:28px;margin:0;"><span class="chalk-underline">${n===7?'This week':'This month'}</span></h1>
       <div class="row" style="gap:6px;">
         <button class="pill" onclick="shareSummary(${avgK},'${onTarget}/${logged.length}',${streak},${avgP},${avgC},${avgF},${tCount},${n})">Share</button>
         <button class="pill ${n===7?'active':''}" onclick="ui.trendDays=7;render();">Week</button>
@@ -993,19 +994,36 @@ function renderTrends() {
       <div class="card" style="text-align:center;padding:10px;"><div class="title" style="font-size:22px;color:var(--p);">${streak} d</div><div class="xs mute">Streak</div></div>
     </div>
     <div class="card" style="margin-bottom:12px;">
-      <div class="between" style="margin-bottom:8px;"><span class="title" style="font-size:19px;">Calories</span><span class="xs mute">dashed = goal</span></div>
+      <div class="between" style="margin-bottom:8px;"><span class="title" style="font-size:19px;">Calories</span><span class="xs mute">tap a bar to inspect</span></div>
+      ${sel ? `<div class="between" style="background:var(--soft);border-radius:12px;padding:8px 11px;margin-bottom:10px;">
+        <div>
+          <div class="xs" style="font-weight:700;color:${sel.train?'var(--c)':'var(--p)'};">${dayTitle(sel.d)} · ${sel.train?'Training':'Rest'}</div>
+          <div class="sm" style="font-weight:700;">${sel.kcal.toLocaleString()} / ${sel.goal.toLocaleString()} kcal · <span style="color:var(--p);">${sel.p}P</span> <span style="color:var(--c);">${sel.c}C</span> <span style="color:var(--f);">${sel.f}F</span></div>
+        </div>
+        <button class="pill" style="font-size:12px;padding:4px 10px;" onclick="ui.day='${sel.d}';setTab('today');">Open</button>
+      </div>` : ''}
       <div style="display:flex;align-items:flex-end;gap:${n===7?'8px':'2px'};height:130px;padding-top:10px;">
         ${stats.map(x => {
           const h = Math.round(x.kcal / maxV * 100);
           const gh = Math.round(x.goal / maxV * 100);
           const over = x.kcal > x.goal * 1.1;
+          const isSel = sel && x.d === sel.d;
           const lbl = n === 7 ? new Date(x.d+'T12:00').toLocaleDateString('en-US',{weekday:'narrow'}) : '';
-          return `<div style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;cursor:pointer;" onclick="ui.day='${x.d}';setTab('today');">
+          return `<div style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;cursor:pointer;" onclick="ui.selectedTrendDay='${x.d}';playChalkTap(300);render();">
             <div style="position:absolute;left:0;right:0;bottom:calc(${gh}% + ${n===7?16:0}px);border-top:1px dashed var(--c);opacity:.7;"></div>
-            <div style="width:100%;height:${h}%;background:${over?'var(--f)':x.train?'var(--ink)':'var(--p)'};border-radius:4px 4px 0 0;opacity:.9;"></div>
-            ${n===7?`<div class="xs mute" style="margin-top:2px;">${lbl}</div>`:''}
+            <div style="width:100%;height:${h}%;background:${isSel?'var(--c)':(over?'var(--f)':x.train?'var(--ink)':'var(--p)')};border-radius:4px 4px 0 0;opacity:${isSel?1:0.65};"></div>
+            ${n===7?`<div class="xs" style="margin-top:2px;font-weight:700;color:${isSel?'var(--c)':'var(--mute)'};">${lbl}</div>`:''}
           </div>`;
         }).join('')}
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:12px;">
+      <div class="title" style="font-size:19px;margin-bottom:2px;">Milestone stamps</div>
+      <div class="xs mute" style="margin-bottom:8px;">Earned automatically as you log.</div>
+      <div class="grid-3">
+        <div class="card-soft" style="text-align:center;padding:10px;border-color:${streak>=7?'var(--c)':'var(--line-soft)'};"><div class="title" style="font-size:20px;">${streak}d</div><div class="xs mute">${streak>=7?'Stamp earned!':'Goal: 7d'}</div></div>
+        <div class="card-soft" style="text-align:center;padding:10px;border-color:${proteinHitDays>=5?'var(--p)':'var(--line-soft)'};"><div class="title" style="font-size:20px;color:var(--p);">${proteinHitDays}</div><div class="xs mute">${proteinHitDays>=5?'Stamp earned!':'Protein days'}</div></div>
+        <div class="card-soft" style="text-align:center;padding:10px;border-color:${totalMeals>=30?'var(--c)':'var(--line-soft)'};"><div class="title" style="font-size:20px;color:var(--c);">${totalMeals}</div><div class="xs mute">${totalMeals>=30?'Stamp earned!':'Goal: 30'}</div></div>
       </div>
     </div>
     <div class="card" style="margin-bottom:12px;">
@@ -1043,32 +1061,46 @@ async function runWeeklyCheckIn() {
 }
 
 function shareSummary(avgK, onTarget, streak, p, c, f, tDays, totalDays) {
+  const t = getTheme(db.settings.themeId);
+  const oled = !!db.settings.oledBlack && !t.light;
+  const bg = oled ? '#000000' : t.board;
+  const panel = oled ? '#050505' : t.panel;
+  const mute = `rgba(${t.rgb},${t.light ? 0.66 : 0.68})`;
+  const line = `rgba(${t.rgb},${t.light ? 0.30 : 0.30})`;
   const canvas = document.createElement('canvas');
   canvas.width = 1080; canvas.height = 1080;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#233D31'; ctx.fillRect(0, 0, 1080, 1080);
-  ctx.strokeStyle = 'rgba(242,239,230,.45)'; ctx.lineWidth = 6;
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 1080, 1080);
+  // Subtle themed radial glows
+  ctx.fillStyle = t.glow1; ctx.beginPath(); ctx.arc(195, 86, 480, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = t.glow2; ctx.beginPath(); ctx.arc(918, 972, 510, 0, Math.PI * 2); ctx.fill();
+  // Dashed border frame
+  ctx.strokeStyle = t.yellow; ctx.lineWidth = 6; ctx.setLineDash([24, 14]);
   ctx.strokeRect(48, 48, 984, 984);
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#F2EFE6'; ctx.font = 'bold 90px "Cabin Sketch", sans-serif';
+  ctx.fillStyle = t.chalk; ctx.font = 'bold 94px "Caveat Brush", system-ui, sans-serif';
   ctx.fillText('Chalkbites', 540, 190);
-  ctx.fillStyle = '#B4C5B9'; ctx.font = '40px "Patrick Hand", sans-serif';
+  ctx.fillStyle = mute; ctx.font = '40px "Schoolbell", system-ui, sans-serif';
   ctx.fillText(`${totalDays===7?'This Week':'This Month'} · ${tDays} of ${totalDays} training days`, 540, 255);
-  const tiles = [['AVG KCAL', avgK?avgK.toLocaleString():'–', '#F2EFE6'], ['ON TARGET', onTarget, '#FFDF7E'], ['STREAK', streak+' d', '#8EC5FF']];
+  ctx.strokeStyle = line; ctx.lineWidth = 4; ctx.setLineDash([18, 10]);
+  const tiles = [['AVG KCAL', avgK?avgK.toLocaleString():'–', t.chalk], ['ON TARGET', onTarget, t.yellow], ['STREAK', streak+' d', t.blue]];
   tiles.forEach(([l,v,col],i) => {
     const x = 90 + i * 310;
-    ctx.fillStyle = '#284536'; ctx.fillRect(x, 330, 280, 200);
+    ctx.fillStyle = panel; ctx.fillRect(x, 330, 280, 200);
     ctx.strokeRect(x, 330, 280, 200);
-    ctx.fillStyle = '#B4C5B9'; ctx.font = '28px "Patrick Hand", sans-serif'; ctx.fillText(l, x+140, 395);
-    ctx.fillStyle = col; ctx.font = 'bold 64px "Cabin Sketch", sans-serif'; ctx.fillText(v, x+140, 475);
+    ctx.fillStyle = mute; ctx.font = '28px "Schoolbell", system-ui, sans-serif'; ctx.fillText(l, x+140, 395);
+    ctx.fillStyle = col; ctx.font = 'bold 64px "Caveat Brush", system-ui, sans-serif'; ctx.fillText(v, x+140, 475);
   });
-  ctx.fillStyle = '#284536'; ctx.fillRect(90, 600, 900, 280); ctx.strokeRect(90, 600, 900, 280);
-  ctx.fillStyle = '#B4C5B9'; ctx.font = '34px "Patrick Hand", sans-serif'; ctx.fillText('AVERAGE DAILY MACROS', 540, 665);
-  [['Protein', p+'g', '#8EC5FF'], ['Carbs', c+'g', '#FFDF7E'], ['Fat', f+'g', '#FF9C88']].forEach(([l,v,col],i) => {
+  ctx.fillStyle = panel; ctx.fillRect(90, 600, 900, 280); ctx.strokeRect(90, 600, 900, 280);
+  ctx.fillStyle = mute; ctx.font = '34px "Schoolbell", system-ui, sans-serif'; ctx.fillText('AVERAGE DAILY MACROS', 540, 665);
+  [['Protein', p+'g', t.blue], ['Carbs', c+'g', t.yellow], ['Fat', f+'g', t.pink]].forEach(([l,v,col],i) => {
     const x = 240 + i * 300;
-    ctx.fillStyle = col; ctx.font = 'bold 70px "Cabin Sketch", sans-serif'; ctx.fillText(v, x, 770);
-    ctx.fillStyle = '#B4C5B9'; ctx.font = '32px "Patrick Hand", sans-serif'; ctx.fillText(l, x, 825);
+    ctx.fillStyle = col; ctx.font = 'bold 72px "Caveat Brush", system-ui, sans-serif'; ctx.fillText(v, x, 770);
+    ctx.fillStyle = mute; ctx.font = '32px "Schoolbell", system-ui, sans-serif'; ctx.fillText(l, x, 825);
   });
+  ctx.fillStyle = mute; ctx.font = '28px "Schoolbell", system-ui, sans-serif';
+  ctx.fillText(`${t.name} Board · Chalkbites`, 540, 975);
+  ctx.setLineDash([]);
   canvas.toBlob(async (blob) => {
     if (!blob) return;
     const file = new File([blob], 'chalkbites-summary.png', { type: 'image/png' });
