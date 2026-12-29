@@ -73,12 +73,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -134,7 +130,6 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
-    val macroCardLayer = rememberGraphicsLayer()
     val totals = meals.totals()
     var quickAdd by remember { mutableStateOf(false) }
     var suggestOpen by remember { mutableStateOf(false) }
@@ -228,40 +223,23 @@ fun HomeScreen(
                             .clickable {
                                 if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 val label = "${dayName(day)} · ${day.format(DAY_FMT)}"
-                                val dayType = if (plan.training) "Training day" else "Rest day"
-                                val shareText = "My Chalkbites $label ($dayType) — ${totals.kcal.roundToInt()} / ${plan.goals.kcal} kcal · ${totals.protein.roundToInt()}g P · ${totals.carbs.roundToInt()}g C · ${totals.fat.roundToInt()}g F · $streak day streak"
-                                scope.launch {
-                                    val ok = runCatching {
-                                        val captured = macroCardLayer.toImageBitmap().asAndroidBitmap()
-                                        shareMacroCardSnapshot(
-                                            context = context,
-                                            cardBitmap = captured,
-                                            dayLabel = label,
-                                            training = plan.training,
-                                            streakDays = streak,
-                                            shareText = shareText,
-                                            themeId = settings.themeId,
-                                            oledBlack = settings.oledBlack,
-                                        )
-                                    }.isSuccess
-                                    if (!ok) {
-                                        shareDailySummary(
-                                            context = context,
-                                            dayLabel = label,
-                                            training = plan.training,
-                                            eatenKcal = totals.kcal.roundToInt(),
-                                            goalKcal = plan.goals.kcal,
-                                            protein = totals.protein.roundToInt(),
-                                            goalProtein = plan.goals.protein,
-                                            carbs = totals.carbs.roundToInt(),
-                                            goalCarbs = plan.goals.carbs,
-                                            fat = totals.fat.roundToInt(),
-                                            goalFat = plan.goals.fat,
-                                            streakDays = streak,
-                                            themeId = settings.themeId,
-                                            oledBlack = settings.oledBlack,
-                                        )
-                                    }
+                                runCatching {
+                                    shareTodayMacroCard(
+                                        context = context,
+                                        dayLabel = label,
+                                        training = plan.training,
+                                        eatenKcal = totals.kcal.toInt(),
+                                        goalKcal = plan.goals.kcal,
+                                        protein = totals.protein.toInt(),
+                                        goalProtein = plan.goals.protein,
+                                        carbs = totals.carbs.toInt(),
+                                        goalCarbs = plan.goals.carbs,
+                                        fat = totals.fat.toInt(),
+                                        goalFat = plan.goals.fat,
+                                        streakDays = streak,
+                                        themeId = settings.themeId,
+                                        oledBlack = settings.oledBlack,
+                                    )
                                 }
                             }
                             .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -274,46 +252,37 @@ fun HomeScreen(
                 }
         }
         val summary: @Composable () -> Unit = {
-                Box(
-                    Modifier.fillMaxWidth().drawWithContent {
-                        macroCardLayer.record {
-                            this@drawWithContent.drawContent()
-                        }
-                        drawLayer(macroCardLayer)
+                HeroSummaryCard(
+                    eatenKcal = totals.kcal,
+                    goalKcal = plan.goals.kcal,
+                    protein = totals.protein,
+                    goalProtein = plan.goals.protein,
+                    carbs = totals.carbs,
+                    goalCarbs = plan.goals.carbs,
+                    fat = totals.fat,
+                    goalFat = plan.goals.fat,
+                    training = plan.training,
+                    onToggleDay = {
+                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        vm.toggleTraining()
                     },
-                ) {
-                    HeroSummaryCard(
-                        eatenKcal = totals.kcal,
-                        goalKcal = plan.goals.kcal,
-                        protein = totals.protein,
-                        goalProtein = plan.goals.protein,
-                        carbs = totals.carbs,
-                        goalCarbs = plan.goals.carbs,
-                        fat = totals.fat,
-                        goalFat = plan.goals.fat,
-                        training = plan.training,
-                        onToggleDay = {
-                            if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            vm.toggleTraining()
-                        },
-                        onFigureTap = {
-                            if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            val leftP = (plan.goals.protein - totals.protein.toInt()).coerceAtLeast(0)
-                            val leftK = (plan.goals.kcal - totals.kcal.toInt()).coerceAtLeast(0)
-                            tipText = if (leftP > 0) {
-                                "${leftP}g protein left · ${leftK} kcal to go!"
-                            } else {
-                                "Protein target crushed (${totals.protein.toInt()}g)!"
-                            }
-                            if (leftP == 0) burstKey++
-                            scope.launch {
-                                kotlinx.coroutines.delay(3400)
-                                tipText = null
-                            }
-                        },
-                        tipText = tipText,
-                    )
-                }
+                    onFigureTap = {
+                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val leftP = (plan.goals.protein - totals.protein.toInt()).coerceAtLeast(0)
+                        val leftK = (plan.goals.kcal - totals.kcal.toInt()).coerceAtLeast(0)
+                        tipText = if (leftP > 0) {
+                            "${leftP}g protein left · ${leftK} kcal to go!"
+                        } else {
+                            "Protein target crushed (${totals.protein.toInt()}g)!"
+                        }
+                        if (leftP == 0) burstKey++
+                        scope.launch {
+                            kotlinx.coroutines.delay(3400)
+                            tipText = null
+                        }
+                    },
+                    tipText = tipText,
+                )
         }
         val streakRow: @Composable () -> Unit = {
                 StreakDotsRow(loggedDates = loggedDates, streak = streak)

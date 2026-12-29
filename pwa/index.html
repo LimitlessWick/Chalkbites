@@ -1089,11 +1089,11 @@ function shareToday(kcal, goalK, p, gp, c, gc, f, gf, streak, training) {
   const panel = oled ? '#050505' : t.panel;
   const mute = `rgba(${t.rgb},${t.light ? 0.66 : 0.68})`;
   const line = `rgba(${t.rgb},0.30)`;
-  const accent = training ? t.yellow : t.blue;
   const left = goalK - kcal;
+  const accent = left < 0 ? t.pink : (training ? t.yellow : t.blue);
   const rawPct = goalK > 0 ? Math.round((kcal / goalK) * 100) : 0;
   const pct = Math.min(100, Math.max(0, rawPct));
-  const mood = rawPct < 30 ? 'JUST STARTING' : rawPct <= 89 ? 'ON TRACK' : rawPct <= 105 ? 'LOCKED IN' : 'OVER TARGET';
+  const mood = rawPct < 30 ? 'READY TO FUEL' : (rawPct >= 90 && rawPct <= 105 ? 'GOAL NAILED!' : (rawPct > 105 ? 'A BIT OVER' : (training ? 'FUELING UP' : 'RECOVERING')));
   const label = dayTitle(ui.day);
   const dayType = training ? 'Training day' : 'Rest day';
 

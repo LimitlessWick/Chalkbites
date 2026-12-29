@@ -103,80 +103,242 @@ fun shareDailySummary(
 }
 
 /**
- * Wraps a live captured Bitmap of Today's HeroSummaryCard with matching Chalked board padding
- * and a subtle watermark footer, then shares it as a tight cropped PNG.
+ * Renders an exact 1080×690 Chalked-themed snapshot of Today's HeroSummaryCard directly onto
+ * a software ARGB_8888 Canvas (zero GPU/HARDWARE bitmap quirks, zero stale/mid-animation frames).
  */
-fun shareMacroCardSnapshot(
+fun shareTodayMacroCard(
     context: Context,
-    cardBitmap: Bitmap,
     dayLabel: String,
     training: Boolean,
+    eatenKcal: Int,
+    goalKcal: Int,
+    protein: Int,
+    goalProtein: Int,
+    carbs: Int,
+    goalCarbs: Int,
+    fat: Int,
+    goalFat: Int,
     streakDays: Int,
-    shareText: String,
     themeId: String = "classic",
     oledBlack: Boolean = false,
 ) {
     val spec = themeById(themeId)
     val p = paletteFor(spec, oledBlack)
-    val bodyFace = runCatching { ResourcesCompat.getFont(context, R.font.schoolbell) }.getOrNull() ?: Typeface.DEFAULT
     val titleFace = runCatching { ResourcesCompat.getFont(context, R.font.caveat_brush) }.getOrNull() ?: Typeface.DEFAULT_BOLD
+    val bodyFace = runCatching { ResourcesCompat.getFont(context, R.font.schoolbell) }.getOrNull() ?: Typeface.DEFAULT
 
-    val pad = (cardBitmap.width * 0.045f).toInt().coerceAtLeast(24)
-    val footerH = (cardBitmap.width * 0.085f).toInt().coerceAtLeast(56)
-    val outW = cardBitmap.width + pad * 2
-    val outH = cardBitmap.height + pad * 2 + footerH
+    val left = goalKcal - eatenKcal
+    val rawPct = if (goalKcal > 0) ((eatenKcal.toDouble() / goalKcal) * 100.0).toInt() else 0
+    val pct = rawPct.coerceIn(0, 100)
+    val accent = when {
+        left < 0 -> p.fat.toArgb()
+        training -> p.carbs.toArgb()
+        else -> p.protein.toArgb()
+    }
+    val mood = when {
+        rawPct < 30 -> "READY TO FUEL"
+        rawPct in 90..105 -> "GOAL NAILED!"
+        rawPct > 105 -> "A BIT OVER"
+        training -> "FUELING UP"
+        else -> "RECOVERING"
+    }
+    val dayType = if (training) "Training day" else "Rest day"
 
-    val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+    val w = 1080
+    val h = 690
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     c.drawColor(p.bg.toArgb())
 
     // Subtle radial glows matching Chalked's board lighting
-    val g1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.glow1.toArgb() }
-    val g2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.glow2.toArgb() }
-    c.drawCircle(outW * 0.16f, outH * 0.10f, outW * 0.42f, g1)
-    c.drawCircle(outW * 0.86f, outH * 0.90f, outW * 0.44f, g2)
+    c.drawCircle(170f, 80f, 380f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.glow1.toArgb() })
+    c.drawCircle(930f, 620f, 400f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.glow2.toArgb() })
 
-    // Convert hardware-backed Compose capture to a software ARGB_8888 bitmap before drawing
-    val isHardware = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
-        cardBitmap.config == Bitmap.Config.HARDWARE
-    val softCard = if (isHardware) cardBitmap.copy(Bitmap.Config.ARGB_8888, false) else cardBitmap
+    // Outer dashed card frame
+    val outer = RectF(28f, 28f, w - 28f, h - 28f)
+    c.drawRoundRect(outer, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.bg.toArgb()
+        style = Paint.Style.FILL
+    })
+    c.drawRoundRect(outer, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.line.toArgb()
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+        pathEffect = DashPathEffect(floatArrayOf(18f, 10f), 0f)
+    })
 
-    // Draw the captured HeroSummaryCard bitmap
-    c.drawBitmap(softCard, pad.toFloat(), pad.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG))
-    if (softCard !== cardBitmap) softCard.recycle()
+    // Top section: mood + big left/over number
+    val moodPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.mute.toArgb()
+        typeface = bodyFace
+        textSize = 26f
+        textAlign = Paint.Align.LEFT
+    }
+    c.drawText("$mood · ${dayType.uppercase()}", 76f, 106f, moodPaint)
 
-    // Subtle dashed divider above the watermark footer
-    val divY = (pad + cardBitmap.height + (footerH * 0.24f))
+    val bigNum = "%,d".format(kotlin.math.abs(left))
+    val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (left >= 0) p.ink.toArgb() else p.fat.toArgb()
+        typeface = titleFace
+        textSize = 124f
+        textAlign = Paint.Align.LEFT
+    }
+    c.drawText(bigNum, 76f, 224f, numPaint)
+    val numW = numPaint.measureText(bigNum)
+
+    val suffixPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accent
+        typeface = titleFace
+        textSize = 50f
+        textAlign = Paint.Align.LEFT
+    }
+    c.drawText(if (left >= 0) "left" else "over", 92f + numW, 218f, suffixPaint)
+
+    val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.mute.toArgb()
+        typeface = bodyFace
+        textSize = 32f
+        textAlign = Paint.Align.LEFT
+    }
+    c.drawText("%,d / %,d kcal".format(eatenKcal, goalKcal) + " · $rawPct%", 76f, 276f, subPaint)
+
+    // Simple chalk status badge on right (matching Today's rounded Chalk Figure tile)
+    val badgeRect = RectF(w - 246f, 76f, w - 76f, 246f)
+    c.drawRoundRect(badgeRect, 30f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.panel.toArgb()
+        style = Paint.Style.FILL
+    })
+    c.drawRoundRect(badgeRect, 30f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.line.toArgb()
+        style = Paint.Style.STROKE
+        strokeWidth = 3.5f
+        pathEffect = DashPathEffect(floatArrayOf(12f, 8f), 0f)
+    })
+    val badgePct = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accent
+        typeface = titleFace
+        textSize = 58f
+        textAlign = Paint.Align.CENTER
+    }
+    val badgeSub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.mute.toArgb()
+        typeface = bodyFace
+        textSize = 22f
+        textAlign = Paint.Align.CENTER
+    }
+    c.drawText("$rawPct%", badgeRect.centerX(), badgeRect.centerY() + 8f, badgePct)
+    c.drawText(if (training) "TRAINING" else "REST", badgeRect.centerX(), badgeRect.centerY() + 44f, badgeSub)
+
+    // Calorie progress bar
+    val barRect = RectF(76f, 316f, w - 76f, 342f)
+    c.drawRoundRect(barRect, 13f, 13f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.panel.toArgb() })
+    c.drawRoundRect(barRect, 13f, 13f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = p.line.toArgb()
+        style = Paint.Style.STROKE
+        strokeWidth = 2f
+    })
+    if (pct > 0) {
+        val fillW = (barRect.width() * (pct / 100f)).coerceAtLeast(26f)
+        c.drawRoundRect(
+            RectF(barRect.left, barRect.top, barRect.left + fillW, barRect.bottom),
+            13f, 13f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent },
+        )
+    }
+
+    // 3 Macro pills matching HeroSummaryCard
+    val pills = listOf(
+        Triple("PROTEIN", protein to goalProtein, p.protein.toArgb()),
+        Triple("CARBS", carbs to goalCarbs, p.carbs.toArgb()),
+        Triple("FAT", fat to goalFat, p.fat.toArgb()),
+    )
+    val gap = 22f
+    val pW = (w - 152f - gap * 2f) / 3f
+    val pY = 374f
+    val pH = 166f
+    pills.forEachIndexed { i, (label, pair, col) ->
+        val (value, goal) = pair
+        val px = 76f + i * (pW + gap)
+        val mp = if (goal > 0) ((value.toDouble() / goal) * 100.0).toInt().coerceIn(0, 100) else 0
+        val pRect = RectF(px, pY, px + pW, pY + pH)
+        c.drawRoundRect(pRect, 24f, 24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.panel.toArgb() })
+        c.drawRoundRect(pRect, 24f, 24f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = col
+            style = Paint.Style.STROKE
+            strokeWidth = 3.5f
+            pathEffect = DashPathEffect(floatArrayOf(14f, 8f), 0f)
+        })
+
+        val lblPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = col
+            typeface = bodyFace
+            textSize = 24f
+            textAlign = Paint.Align.LEFT
+        }
+        c.drawText(label, px + 24f, pY + 42f, lblPaint)
+        lblPaint.textAlign = Paint.Align.RIGHT
+        c.drawText("$mp%", px + pW - 24f, pY + 42f, lblPaint)
+
+        val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = p.ink.toArgb()
+            typeface = titleFace
+            textSize = 48f
+            textAlign = Paint.Align.LEFT
+        }
+        val valText = "${value}g"
+        c.drawText(valText, px + 24f, pY + 102f, valPaint)
+        val vw = valPaint.measureText(valText)
+
+        val goalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = p.mute.toArgb()
+            typeface = bodyFace
+            textSize = 26f
+            textAlign = Paint.Align.LEFT
+        }
+        c.drawText("/ ${goal}g", px + 34f + vw, pY + 100f, goalPaint)
+
+        val mBar = RectF(px + 24f, pY + 128f, px + pW - 24f, pY + 140f)
+        c.drawRoundRect(mBar, 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.line.toArgb() })
+        if (mp > 0) {
+            val mw = (mBar.width() * (mp / 100f)).coerceAtLeast(12f)
+            c.drawRoundRect(
+                RectF(mBar.left, mBar.top, mBar.left + mw, mBar.bottom),
+                6f, 6f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col },
+            )
+        }
+    }
+
+    // Subtle dashed divider + watermark footer
     val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = p.line.toArgb()
         strokeWidth = 2.5f
         style = Paint.Style.STROKE
         pathEffect = DashPathEffect(floatArrayOf(14f, 10f), 0f)
     }
-    c.drawLine(pad.toFloat(), divY, (outW - pad).toFloat(), divY, divPaint)
+    c.drawLine(76f, 578f, w - 76f, 578f, divPaint)
 
-    val dayType = if (training) "Training day" else "Rest day"
-    val baseY = pad + cardBitmap.height + footerH * 0.78f
-    val leftText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    val footLeft = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = p.mute.toArgb()
         typeface = bodyFace
-        textSize = (outW * 0.030f).coerceIn(22f, 36f)
+        textSize = 28f
         textAlign = Paint.Align.LEFT
     }
-    val rightText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    val footRight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = p.ink.toArgb()
         typeface = titleFace
-        textSize = (outW * 0.038f).coerceIn(28f, 44f)
+        textSize = 34f
         textAlign = Paint.Align.RIGHT
     }
-    c.drawText("$dayLabel · $dayType · ${streakDays}d streak", pad.toFloat(), baseY, leftText)
-    c.drawText("Chalkbites", (outW - pad).toFloat(), baseY, rightText)
+    c.drawText("$dayLabel · $dayType · ${streakDays}d streak", 76f, 628f, footLeft)
+    c.drawText("Chalkbites", w - 76f, 628f, footRight)
 
     val dir = File(context.cacheDir, "shares").apply { mkdirs() }
     val outFile = File(dir, "chalkbites-macros.png")
     FileOutputStream(outFile).use { bmp.compress(Bitmap.CompressFormat.PNG, 95, it) }
     bmp.recycle()
 
+    val shareText = "My Chalkbites $dayLabel ($dayType) — $eatenKcal / $goalKcal kcal · ${protein}g P · ${carbs}g C · ${fat}g F · $streakDays day streak"
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
@@ -184,7 +346,7 @@ fun shareMacroCardSnapshot(
         putExtra(Intent.EXTRA_TEXT, shareText)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    runCatching { context.startActivity(Intent.createChooser(intent, "Share macro card")) }
+    runCatching { context.startActivity(Intent.createChooser(intent, "Share today")) }
 }
 
 private fun renderAndShareChalkCard(

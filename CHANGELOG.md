@@ -151,6 +151,11 @@
 - **Frosted glass meal cards (`HomeScreen.kt`, `pwa/index.html`):** styled Today's logged meal cards with a frosted blurred surface (blurred sheen layer + translucent `p.panel` tint + crisp rim highlight on Android; `backdrop-filter: blur(14px)` on PWA `chalkbites-pwa-v7`). Kept `SwipeMealRow`'s Delete background hidden when settled so nothing bleeds through.
 - Bumped `versionCode = 20`, `versionName = "1.2.7"`.
 
+## v1.2.8: Fix Share today card mismatch
+- **Android (`ShareSummary.kt`, `HomeScreen.kt`):** replaced fragile `rememberGraphicsLayer()` capture (which could capture stale/mid-animation frames or silently fall back to the old square text-tile `shareDailySummary()`) with a deterministic software `ARGB_8888` `shareTodayMacroCard()` Canvas renderer matching `HeroSummaryCard` exactly (mood, left/over, kcal/goal, calorie bar, 3 dashed macro pills, and watermark footer).
+- **iPhone PWA (`pwa/index.html`, `chalkbites-pwa-v8`):** aligned `shareToday()` mood labels (`READY TO FUEL`, `FUELING UP`, `RECOVERING`, `GOAL NAILED!`, `A BIT OVER`) and over-target accent color with `renderToday()`.
+- Bumped `versionCode = 21`, `versionName = "1.2.8"`.
+
 
 
 
