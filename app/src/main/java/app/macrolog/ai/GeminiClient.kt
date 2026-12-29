@@ -3,6 +3,7 @@ package app.macrolog.ai
 import android.util.Base64
 import app.macrolog.data.MealItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -249,47 +250,70 @@ class GeminiClient {
                 if (jsonMode) put("responseMimeType", "application/json")
             }
         }
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent"
-        val request = Request.Builder()
-            .url(url)
-            .header("x-goog-api-key", cleanKey)
-            .header("Content-Type", "application/json")
-            .post(body.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-
-        http.newCall(request).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val apiMessage = runCatching {
-                    json.parseToJsonElement(text).jsonObject["error"]?.jsonObject
-                        ?.get("message")?.jsonPrimitive?.content
-                }.getOrNull()
-                throw GeminiException(
-                    when (response.code) {
-                        400 -> apiMessage ?: "Invalid Gemini request (400). Check your API key and model."
-                        401, 403 -> "Key rejected (${response.code}): ${apiMessage ?: "Check your Gemini API key in Me › Gemini AI."}"
-                        404 -> "Model '$cleanModel' not found (404). Try gemini-3.5-flash-lite or gemini-3.8-flash."
-                        429 -> "Rate limit reached (429). Try again in a moment."
-                        503 -> "Gemini is busy (503). Try again shortly."
-                        else -> "Gemini error ${response.code}: ${apiMessage ?: "unknown"}"
-                    }
-                )
-            }
-            val root: JsonObject = json.parseToJsonElement(text).jsonObject
-            val candidateParts = root["candidates"]?.jsonArray
-                ?.firstOrNull()?.jsonObject
-                ?.get("content")?.jsonObject
-                ?.get("parts")?.jsonArray
-                ?: throw GeminiException("Gemini sent an empty reply.")
-
-            // Skip any reasoning/thought parts and join actual text content.
-            val replyText = candidateParts
-                .filter { it.jsonObject["thought"]?.jsonPrimitive?.booleanOrNull != true }
-                .mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.content }
-                .joinToString("\n")
-            if (replyText.isBlank()) throw GeminiException("Gemini sent an empty reply.")
-            replyText
+        val candidates = buildList {
+            add(cleanModel)
+            app.macrolog.data.GEMINI_MODELS.forEach { if (it != cleanModel) add(it) }
         }
+        var lastException: GeminiException? = null
+
+        for ((modelIdx, targetModel) in candidates.withIndex()) {
+            val attempts = if (modelIdx == 0) 2 else 1
+            for (attempt in 0 until attempts) {
+                val url = "https://generativelanguage.googleapis.com/v1beta/models/$targetModel:generateContent"
+                val request = Request.Builder()
+                    .url(url)
+                    .header("x-goog-api-key", cleanKey)
+                    .header("Content-Type", "application/json")
+                    .post(body.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+
+                http.newCall(request).execute().use { response ->
+                    val text = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        val apiMessage = runCatching {
+                            json.parseToJsonElement(text).jsonObject["error"]?.jsonObject
+                                ?.get("message")?.jsonPrimitive?.content
+                        }.getOrNull()
+                        val err = GeminiException(
+                            when (response.code) {
+                                400 -> apiMessage ?: "Invalid Gemini request (400). Check your API key and model."
+                                401, 403 -> "Key rejected (${response.code}): ${apiMessage ?: "Check your Gemini API key in Me › Gemini AI."}"
+                                404 -> "Model '$targetModel' not found (404). Try gemini-3.5-flash-lite or gemini-3.8-flash."
+                                429 -> "Rate limit reached (429). Try again in a moment."
+                                503 -> "Gemini is busy (503). Try again shortly."
+                                else -> "Gemini error ${response.code}: ${apiMessage ?: "unknown"}"
+                            }
+                        )
+                        if (response.code == 503) {
+                            lastException = err
+                            if (attempt + 1 < attempts) {
+                                delay(1200)
+                                return@use
+                            }
+                            if (modelIdx + 1 < candidates.size) {
+                                return@use
+                            }
+                        }
+                        throw err
+                    }
+                    val root: JsonObject = json.parseToJsonElement(text).jsonObject
+                    val candidateParts = root["candidates"]?.jsonArray
+                        ?.firstOrNull()?.jsonObject
+                        ?.get("content")?.jsonObject
+                        ?.get("parts")?.jsonArray
+                        ?: throw GeminiException("Gemini sent an empty reply.")
+
+                    // Skip any reasoning/thought parts and join actual text content.
+                    val replyText = candidateParts
+                        .filter { it.jsonObject["thought"]?.jsonPrimitive?.booleanOrNull != true }
+                        .mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.content }
+                        .joinToString("\n")
+                    if (replyText.isBlank()) throw GeminiException("Gemini sent an empty reply.")
+                    return@withContext replyText
+                }
+            }
+        }
+        throw lastException ?: GeminiException("Gemini is busy (503). Try again shortly.")
     }
 
     private fun estimatePrompt(hasPhotos: Boolean, description: String, mealType: String, context: List<String>) = """

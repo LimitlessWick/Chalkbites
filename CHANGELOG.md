@@ -161,6 +161,10 @@
 - Added `clipData = ClipData.newRawUri(...)` and `FLAG_GRANT_READ_URI_PERMISSION` on the chooser intent for reliable image previews and handoff to targets like Gemini.
 - Bumped `versionCode = 22`, `versionName = "1.2.9"`.
 
+## v1.2.10: Auto-retry & model fallback on Gemini 503
+- Updated `GeminiClient.call()` to automatically retry once after a short backoff on transient `503` (busy/overloaded) errors, and automatically fall back to the alternate Gemini model (`gemini-3.5-flash-lite` ↔ `gemini-3.8-flash`) if the primary model is still returning `503`.
+- Bumped `versionCode = 23`, `versionName = "1.2.10"`.
+
 
 
 
