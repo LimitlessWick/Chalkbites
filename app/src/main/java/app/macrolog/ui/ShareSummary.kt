@@ -334,7 +334,11 @@ fun shareTodayMacroCard(
     c.drawText("Chalkbites", w - 76f, 628f, footRight)
 
     val dir = File(context.cacheDir, "shares").apply { mkdirs() }
-    val outFile = File(dir, "chalkbites-macros.png")
+    val now = System.currentTimeMillis()
+    dir.listFiles()?.forEach { f ->
+        if (f.name.endsWith(".png") && now - f.lastModified() > 5 * 60_000L) f.delete()
+    }
+    val outFile = File(dir, "chalkbites-macros-$now.png")
     FileOutputStream(outFile).use { bmp.compress(Bitmap.CompressFormat.PNG, 95, it) }
     bmp.recycle()
 
@@ -344,9 +348,13 @@ fun shareTodayMacroCard(
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
         putExtra(Intent.EXTRA_TEXT, shareText)
+        clipData = android.content.ClipData.newRawUri("Chalkbites Today", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    runCatching { context.startActivity(Intent.createChooser(intent, "Share today")) }
+    val chooser = Intent.createChooser(intent, "Share today").apply {
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    runCatching { context.startActivity(chooser) }
 }
 
 private fun renderAndShareChalkCard(

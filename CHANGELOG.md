@@ -156,6 +156,11 @@
 - **iPhone PWA (`pwa/index.html`, `chalkbites-pwa-v8`):** aligned `shareToday()` mood labels (`READY TO FUEL`, `FUELING UP`, `RECOVERING`, `GOAL NAILED!`, `A BIT OVER`) and over-target accent color with `renderToday()`.
 - Bumped `versionCode = 21`, `versionName = "1.2.8"`.
 
+## v1.2.9: Fix cached Share today image in Gemini & share sheet
+- Changed `shareTodayMacroCard()` (`ShareSummary.kt`) to save each share to a unique timestamped PNG (`chalkbites-macros-<ts>.png`, auto-cleaning files older than 5 min) instead of reusing a static filename, preventing Gemini and Android's share sheet from serving a cached old screenshot.
+- Added `clipData = ClipData.newRawUri(...)` and `FLAG_GRANT_READ_URI_PERMISSION` on the chooser intent for reliable image previews and handoff to targets like Gemini.
+- Bumped `versionCode = 22`, `versionName = "1.2.9"`.
+
 
 
 
