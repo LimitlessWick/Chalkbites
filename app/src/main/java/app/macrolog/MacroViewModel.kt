@@ -432,6 +432,8 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null)
     var saveFavorite by mutableStateOf(false)
     var scanning by mutableStateOf(false)
+    var tweaking by mutableStateOf(false)
+    var tweakError by mutableStateOf<String?>(null)
 
     /** The meal being edited, or null for a new one. */
     var editing by mutableStateOf<Meal?>(null)
@@ -822,6 +824,62 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
         pushToHealth(inserted)
         refreshWidget()
         onCopied(inserted)
+    }
+
+    suspend fun loadYesterdaySlots(): List<String> {
+        val targetDate = day.value
+        val sourceMeals = dao.forDateOnce(targetDate.minusDays(1).toString())
+        val order = listOf("Breakfast", "Lunch", "Dinner", "Snack")
+        return sourceMeals.map { it.type }.distinct().sortedBy { t -> order.indexOf(t).takeIf { it >= 0 } ?: 99 }
+    }
+
+    fun copyYesterdaySlot(slotType: String, onCopied: (List<Meal>) -> Unit = {}) = viewModelScope.launch {
+        val targetDate = day.value
+        val sourceMeals = dao.forDateOnce(targetDate.minusDays(1).toString())
+            .filter { it.type.equals(slotType, ignoreCase = true) }
+        if (sourceMeals.isEmpty()) {
+            message = "No $slotType found yesterday."
+            return@launch
+        }
+        val inserted = sourceMeals.map { m ->
+            val copy = m.copy(id = 0, date = targetDate.toString(), createdAt = System.currentTimeMillis())
+            copy.copy(id = dao.insert(copy))
+        }
+        pushToHealth(inserted)
+        refreshWidget()
+        onCopied(inserted)
+    }
+
+    /** Adjusts the currently loaded meal items & macros using a short natural-language Gemini prompt. */
+    fun tweakCurrentMeal(instruction: String, onDone: () -> Unit = {}) {
+        val clean = instruction.trim()
+        if (clean.isBlank() || tweaking) return
+        val s = settings.value
+        if (s.apiKey.isBlank()) {
+            tweakError = "Add your Gemini API key in Me › Gemini AI."
+            return
+        }
+        val currentItems = items.map { it.toItem(portion) }
+        if (currentItems.isEmpty()) return
+        tweaking = true
+        tweakError = null
+        viewModelScope.launch {
+            try {
+                val updated = gemini.tweakMeal(s.apiKey, s.model, mealName.ifBlank { "Meal" }, currentItems, clean)
+                mealName = updated.name.take(80).ifBlank { mealName }
+                items.clear()
+                items.addAll(updated.items.map(EditItem::from).ifEmpty { listOf(EditItem.blank()) })
+                portion = 1.0
+                estimate = EstimateState.Ready(updated.note, updated.confidence)
+                onDone()
+            } catch (e: GeminiException) {
+                tweakError = e.message ?: "Couldn't adjust this meal."
+            } catch (e: Exception) {
+                tweakError = "Couldn't adjust this meal: ${e.message ?: "check connection"}."
+            } finally {
+                tweaking = false
+            }
+        }
     }
 
     fun duplicateToToday(meal: Meal) = viewModelScope.launch {

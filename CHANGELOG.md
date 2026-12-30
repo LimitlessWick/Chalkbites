@@ -165,6 +165,15 @@
 - Updated `GeminiClient.call()` to automatically retry once after a short backoff on transient `503` (busy/overloaded) errors, and automatically fall back to the alternate Gemini model (`gemini-3.5-flash-lite` ↔ `gemini-3.8-flash`) if the primary model is still returning `503`.
 - Bumped `versionCode = 23`, `versionName = "1.2.10"`.
 
+## v1.3.0: Real Chalk Figure share card, Tweak with Gemini, Repeat by slot & PWA parity
+- **Real Chalk Figure on Android `Share today` card (`ShareSummary.kt`, `HomeScreen.kt`):** replaced the `% / TRAINING` badge with a native Canvas mirror of `ChalkFigure` supporting all 4 styles (`lifter`, `buff`, `chef`, `badge`) and mood reactions (`<30%`, `90–105%` sparkles + flex, `>105%` sweat drop).
+- **Cleaned up dead code (`ShareSummary.kt`):** removed unused `shareDailySummary()`.
+- **Gemini `503` + `429` retry & fallback (`GeminiClient.kt`, `pwa/index.html`):** expanded auto-retry and alternate model fallback to cover transient `429` rate limits as well as `503` on both Android and iPhone PWA.
+- **Tweak with Gemini (`GeminiClient.kt`, `MacroViewModel.kt`, `LogMealScreen.kt`, `pwa/index.html`):** added a one-line prompt box on meals (e.g. *"only ate half"*, *"+2 tbsp ranch"*) to adjust items and macros in place without retaking photos.
+- **Repeat meal by slot (`MacroViewModel.kt`, `HomeScreen.kt`, `pwa/index.html`):** added one-tap chips in **+ Add a meal** to repeat just yesterday's Breakfast, Lunch, Dinner, or Snack (with Undo snackbar on Android).
+- **PWA swipe gestures (`pwa/index.html`, `chalkbites-pwa-v9`):** added touch swipe-left to Delete (with Undo) and swipe-right to Copy on meal cards, removing the inline `✕` and `↻ Copy` buttons.
+- Bumped `versionCode = 24`, `versionName = "1.3.0"`.
+
 
 
 

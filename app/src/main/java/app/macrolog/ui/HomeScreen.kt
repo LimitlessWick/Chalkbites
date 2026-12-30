@@ -239,6 +239,7 @@ fun HomeScreen(
                                         streakDays = streak,
                                         themeId = settings.themeId,
                                         oledBlack = settings.oledBlack,
+                                        figureStyle = settings.figureStyle,
                                     )
                                 }
                             }
@@ -511,6 +512,44 @@ fun HomeScreen(
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text("Copy yesterday", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 14.sp) }
+                }
+                var yesterdaySlots by remember(addSheetOpen, day) { mutableStateOf<List<String>>(emptyList()) }
+                LaunchedEffect(addSheetOpen, day) {
+                    if (addSheetOpen) yesterdaySlots = vm.loadYesterdaySlots()
+                }
+                if (yesterdaySlots.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Repeat:", fontSize = 12.sp, color = p.mute, fontWeight = FontWeight.SemiBold)
+                        yesterdaySlots.take(4).forEach { slot ->
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(p.soft)
+                                    .border(1.dp, p.line, RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        addSheetOpen = false
+                                        vm.copyYesterdaySlot(slot) { copied ->
+                                            scope.launch {
+                                                val r = snack.showSnackbar(
+                                                    "Repeated yesterday's $slot (${copied.size})",
+                                                    "Undo",
+                                                    duration = SnackbarDuration.Short,
+                                                )
+                                                if (r == SnackbarResult.ActionPerformed) copied.forEach(vm::delete)
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(slot, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.ink)
+                            }
+                        }
+                    }
                 }
                 Box(
                     Modifier.fillMaxWidth().clickable { addSheetOpen = false; suggestOpen = true }.padding(vertical = 8.dp),

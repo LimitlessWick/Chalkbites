@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.filled.Star
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -563,6 +564,45 @@ private fun EstimateCard(vm: MacroViewModel, state: EstimateState.Ready, onScan:
                 modifier = Modifier.clickable(enabled = !vm.readingLabel) { onLabel() }.padding(vertical = 12.dp),
             )
         }
+
+        // Tweak with Gemini: adjust an existing meal in plain English without retaking the photo.
+        var tweakInput by rememberSaveable(vm.editing?.id) { mutableStateOf("") }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = tweakInput,
+                onValueChange = { tweakInput = it.take(140); if (vm.tweakError != null) vm.tweakError = null },
+                placeholder = { Text("Tweak (e.g. only ate half, +2 tbsp ranch)", fontSize = 13.sp) },
+                singleLine = true,
+                enabled = !vm.tweaking,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (tweakInput.isNotBlank() && !vm.tweaking) CarbsColor else p.soft)
+                    .clickable(enabled = tweakInput.isNotBlank() && !vm.tweaking) {
+                        vm.tweakCurrentMeal(tweakInput) { tweakInput = "" }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (vm.tweaking) "…" else "Apply",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (tweakInput.isNotBlank() && !vm.tweaking) p.btnInk else p.mute,
+                )
+            }
+        }
+        vm.tweakError?.let { err ->
+            Text(err, color = FatColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+        Spacer(Modifier.height(12.dp))
 
         Text("Portion eaten", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
         Segmented(PORTIONS, vm.portion, { if (it == 0.5) "½×" else "${it.toString().removeSuffix(".0")}×" }) { vm.portion = it }

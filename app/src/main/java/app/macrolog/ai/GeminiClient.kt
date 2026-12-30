@@ -213,6 +213,36 @@ class GeminiClient {
         return svg
     }
 
+    /** Adjusts an existing meal's items and macros based on a short user instruction (e.g. "only ate half", "added 2 tbsp ranch"). */
+    suspend fun tweakMeal(
+        apiKey: String,
+        model: String,
+        mealName: String,
+        items: List<MealItem>,
+        instruction: String,
+    ): Estimate {
+        val current = items.joinToString("\n") {
+            "- ${it.name}: ${it.grams}g (${it.kcal} kcal, ${it.protein}g P, ${it.carbs}g C, ${it.fat}g F)"
+        }
+        val prompt = """
+            Adjust this logged meal according to the user's change request. Keep unchanged items as they are; modify, scale, add, or remove items as requested.
+            Meal name: $mealName
+            Current items:
+            $current
+
+            Change request: $instruction
+
+            Guidelines: use realistic standard nutrition values (kcal roughly 4*protein + 4*carbs + 9*fat for each item). Update the meal name only if the change warrants it.
+            Reply with only JSON in this shape:
+            {"name":"meal name","items":[{"name":"component","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0}],"confidence":"low|medium|high","note":"one short sentence summarizing what changed"}
+        """.trimIndent()
+        val reply = call(apiKey, model, 2048, parts(emptyList(), prompt), jsonMode = true)
+        val start = reply.indexOf('{')
+        val end = reply.lastIndexOf('}')
+        if (start < 0 || end <= start) throw GeminiException("Couldn't read the updated estimate from Gemini.")
+        return json.decodeFromString(Estimate.serializer(), reply.substring(start, end + 1))
+    }
+
     private fun parts(images: List<ByteArray>, text: String): JsonArray = buildJsonArray {
         images.forEach { bytes ->
             addJsonObject {
@@ -284,10 +314,10 @@ class GeminiClient {
                                 else -> "Gemini error ${response.code}: ${apiMessage ?: "unknown"}"
                             }
                         )
-                        if (response.code == 503) {
+                        if (response.code == 503 || response.code == 429) {
                             lastException = err
                             if (attempt + 1 < attempts) {
-                                delay(1200)
+                                delay(if (response.code == 429) 1800 else 1200)
                                 return@use
                             }
                             if (modelIdx + 1 < candidates.size) {

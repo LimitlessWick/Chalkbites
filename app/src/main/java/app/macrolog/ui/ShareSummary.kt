@@ -57,51 +57,6 @@ fun shareWeeklySummary(
     )
 }
 
-fun shareDailySummary(
-    context: Context,
-    dayLabel: String,
-    training: Boolean,
-    eatenKcal: Int,
-    goalKcal: Int,
-    protein: Int,
-    goalProtein: Int,
-    carbs: Int,
-    goalCarbs: Int,
-    fat: Int,
-    goalFat: Int,
-    streakDays: Int,
-    themeId: String = "classic",
-    oledBlack: Boolean = false,
-) {
-    val spec = themeById(themeId)
-    val p = paletteFor(spec, oledBlack)
-    val left = goalKcal - eatenKcal
-    val leftLabel = if (left >= 0) "LEFT" else "OVER"
-    val leftValue = "%,d".format(kotlin.math.abs(left))
-    val leftColor = if (left >= 0) p.carbs.toArgb() else p.fat.toArgb()
-    val dayType = if (training) "Training day" else "Rest day"
-    renderAndShareChalkCard(
-        context = context,
-        subtitle = "$dayLabel · $dayType",
-        tiles = listOf(
-            Triple("KCAL", "%,d".format(eatenKcal), p.ink.toArgb()),
-            Triple(leftLabel, leftValue, leftColor),
-            Triple("STREAK", "$streakDays d", p.protein.toArgb()),
-        ),
-        macrosTitle = "DAILY MACROS (GOAL: ${"%,d".format(goalKcal)} KCAL)",
-        macros = listOf(
-            Triple("Protein / ${goalProtein}g", "${protein}g", p.protein.toArgb()),
-            Triple("Carbs / ${goalCarbs}g", "${carbs}g", p.carbs.toArgb()),
-            Triple("Fat / ${goalFat}g", "${fat}g", p.fat.toArgb()),
-        ),
-        fileName = "chalkbites-today.png",
-        shareText = "My Chalkbites $dayLabel ($dayType) — $eatenKcal / $goalKcal kcal · ${protein}g P · ${carbs}g C · ${fat}g F · $streakDays day streak",
-        chooserTitle = "Share today",
-        themeId = themeId,
-        oledBlack = oledBlack,
-    )
-}
-
 /**
  * Renders an exact 1080×690 Chalked-themed snapshot of Today's HeroSummaryCard directly onto
  * a software ARGB_8888 Canvas (zero GPU/HARDWARE bitmap quirks, zero stale/mid-animation frames).
@@ -121,6 +76,7 @@ fun shareTodayMacroCard(
     streakDays: Int,
     themeId: String = "classic",
     oledBlack: Boolean = false,
+    figureStyle: String = "lifter",
 ) {
     val spec = themeById(themeId)
     val p = paletteFor(spec, oledBlack)
@@ -202,7 +158,7 @@ fun shareTodayMacroCard(
     }
     c.drawText("%,d / %,d kcal".format(eatenKcal, goalKcal) + " · $rawPct%", 76f, 276f, subPaint)
 
-    // Simple chalk status badge on right (matching Today's rounded Chalk Figure tile)
+    // Rounded Chalk Figure tile on right (matching Today's live HeroSummaryCard)
     val badgeRect = RectF(w - 246f, 76f, w - 76f, 246f)
     c.drawRoundRect(badgeRect, 30f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = p.panel.toArgb()
@@ -214,20 +170,19 @@ fun shareTodayMacroCard(
         strokeWidth = 3.5f
         pathEffect = DashPathEffect(floatArrayOf(12f, 8f), 0f)
     })
-    val badgePct = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = accent
-        typeface = titleFace
-        textSize = 58f
-        textAlign = Paint.Align.CENTER
-    }
-    val badgeSub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = p.mute.toArgb()
-        typeface = bodyFace
-        textSize = 22f
-        textAlign = Paint.Align.CENTER
-    }
-    c.drawText("$rawPct%", badgeRect.centerX(), badgeRect.centerY() + 8f, badgePct)
-    c.drawText(if (training) "TRAINING" else "REST", badgeRect.centerX(), badgeRect.centerY() + 44f, badgeSub)
+    drawChalkFigureOnCanvas(
+        c = c,
+        left = badgeRect.left + 16f,
+        top = badgeRect.top + 16f,
+        sizePx = badgeRect.width() - 32f,
+        style = figureStyle,
+        training = training,
+        progressPct = rawPct,
+        strokeColor = p.ink.toArgb(),
+        accentColor = accent,
+        carbsColor = p.carbs.toArgb(),
+        proteinColor = p.protein.toArgb(),
+    )
 
     // Calorie progress bar
     val barRect = RectF(76f, 316f, w - 76f, 342f)
@@ -471,3 +426,201 @@ private fun renderAndShareChalkCard(
     }
     runCatching { context.startActivity(Intent.createChooser(intent, chooserTitle)) }
 }
+
+/**
+ * Software Canvas mirror of [ChalkFigure] so the Android Share today card shows the user's
+ * exact active Chalk Figure style and progress mood reaction.
+ */
+private fun drawChalkFigureOnCanvas(
+    c: Canvas,
+    left: Float,
+    top: Float,
+    sizePx: Float,
+    style: String,
+    training: Boolean,
+    progressPct: Int,
+    strokeColor: Int,
+    accentColor: Int,
+    carbsColor: Int,
+    proteinColor: Int,
+) {
+    val s = sizePx / 64f
+    fun x(v: Float) = left + v * s
+    fun y(v: Float) = top + v * s
+
+    val main = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = strokeColor; this.style = Paint.Style.STROKE; strokeWidth = 2.6f * s
+        strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    val thin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = strokeColor; this.style = Paint.Style.STROKE; strokeWidth = 2.0f * s
+        strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    val accentStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accentColor; this.style = Paint.Style.STROKE; strokeWidth = 3.0f * s
+        strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    val accentThin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accentColor; this.style = Paint.Style.STROKE; strokeWidth = 2.2f * s
+        strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    val accentFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accentColor; this.style = Paint.Style.FILL
+    }
+    val softFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = strokeColor; alpha = 36; this.style = Paint.Style.FILL
+    }
+
+    // Goal-nailed sparkles
+    if (progressPct in 90..105) {
+        val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = carbsColor }
+        c.drawCircle(x(11f), y(12f), 2.2f * s, sp)
+        c.drawCircle(x(53f), y(12f), 2.0f * s, sp)
+        c.drawCircle(x(32f), y(5f), 2.4f * s, sp)
+    }
+    // Slightly-over sweat drop
+    if (progressPct > 105) {
+        val drop = android.graphics.Path().apply {
+            moveTo(x(46f), y(13f))
+            quadTo(x(50f), y(19f), x(46f), y(22f))
+            quadTo(x(42f), y(19f), x(46f), y(13f))
+            close()
+        }
+        c.drawPath(drop, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = proteinColor })
+    }
+
+    // Hungry/ready universal pose below 30%
+    if (progressPct < 30 && style != "badge") {
+        c.drawCircle(x(32f), y(19f), 5.5f * s, main)
+        c.drawLine(x(32f), y(25f), x(32f), y(42f), main)
+        c.drawLine(x(21f), y(33f), x(32f), y(30f), main)
+        c.drawLine(x(32f), y(30f), x(43f), y(33f), main)
+        c.drawLine(x(32f), y(42f), x(25f), y(56f), main)
+        c.drawLine(x(32f), y(42f), x(39f), y(56f), main)
+        val rumble = android.graphics.Path().apply {
+            moveTo(x(18f), y(44f))
+            quadTo(x(32f), y(39f), x(46f), y(44f))
+        }
+        c.drawPath(rumble, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentColor; this.style = Paint.Style.STROKE; strokeWidth = 2.0f * s
+            strokeCap = Paint.Cap.ROUND; pathEffect = DashPathEffect(floatArrayOf(3f * s, 3f * s), 0f)
+        })
+        return
+    }
+
+    // Goal-nailed celebratory flex
+    if (progressPct in 90..105 && style != "badge") {
+        c.drawCircle(x(32f), y(19f), 5.5f * s, main)
+        val torso = android.graphics.Path().apply {
+            moveTo(x(22f), y(29f))
+            quadTo(x(32f), y(26f), x(42f), y(29f))
+            lineTo(x(39f), y(44f)); lineTo(x(25f), y(44f)); close()
+        }
+        c.drawPath(torso, softFill); c.drawPath(torso, main)
+        val lArm = android.graphics.Path().apply {
+            moveTo(x(22f), y(29f)); cubicTo(x(12f), y(24f), x(10f), y(15f), x(16f), y(12f))
+        }
+        val rArm = android.graphics.Path().apply {
+            moveTo(x(42f), y(29f)); cubicTo(x(52f), y(24f), x(54f), y(15f), x(48f), y(12f))
+        }
+        c.drawPath(lArm, accentStroke); c.drawPath(rArm, accentStroke)
+        c.drawLine(x(27f), y(44f), x(23f), y(56f), main)
+        c.drawLine(x(37f), y(44f), x(41f), y(56f), main)
+        return
+    }
+
+    when (style) {
+        "buff" -> {
+            c.drawCircle(x(32f), y(18f), 6f * s, main)
+            val torso = android.graphics.Path().apply {
+                moveTo(x(20f), y(28f)); quadTo(x(32f), y(24f), x(44f), y(28f))
+                lineTo(x(40f), y(44f)); lineTo(x(24f), y(44f)); close()
+            }
+            c.drawPath(torso, softFill); c.drawPath(torso, main)
+            if (training) {
+                val lArm = android.graphics.Path().apply {
+                    moveTo(x(20f), y(28f)); cubicTo(x(12f), y(24f), x(10f), y(18f), x(16f), y(14f))
+                }
+                val rArm = android.graphics.Path().apply {
+                    moveTo(x(44f), y(28f)); cubicTo(x(52f), y(24f), x(54f), y(18f), x(48f), y(14f))
+                }
+                c.drawPath(lArm, accentStroke); c.drawPath(rArm, accentStroke)
+            } else {
+                c.drawLine(x(21f), y(31f), x(14f), y(40f), main)
+                c.drawLine(x(43f), y(31f), x(50f), y(40f), main)
+                c.drawLine(x(44f), y(12f), x(50f), y(8f), accentThin)
+                c.drawLine(x(48f), y(16f), x(54f), y(14f), accentThin)
+            }
+            c.drawLine(x(26f), y(44f), x(22f), y(56f), main)
+            c.drawLine(x(38f), y(44f), x(42f), y(56f), main)
+        }
+        "chef" -> {
+            c.drawCircle(x(32f), y(24f), 6f * s, main)
+            val hat = android.graphics.Path().apply {
+                moveTo(x(24f), y(19f)); cubicTo(x(22f), y(10f), x(42f), y(10f), x(40f), y(19f))
+            }
+            c.drawPath(hat, Paint(main).apply { color = accentColor })
+            c.drawLine(x(32f), y(30f), x(32f), y(46f), main)
+            c.drawLine(x(32f), y(34f), x(20f), y(38f), main)
+            c.drawLine(x(32f), y(34f), x(46f), y(36f), main)
+            val bowl = android.graphics.Path().apply {
+                moveTo(x(12f), y(39f)); quadTo(x(20f), y(48f), x(28f), y(39f)); close()
+            }
+            c.drawPath(bowl, accentFill); c.drawPath(bowl, thin)
+            c.drawLine(x(46f), y(28f), x(46f), y(42f), accentThin)
+            c.drawLine(x(32f), y(46f), x(25f), y(56f), main)
+            c.drawLine(x(32f), y(46f), x(39f), y(56f), main)
+        }
+        "badge" -> {
+            c.drawCircle(x(32f), y(32f), 22f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accentColor; this.style = Paint.Style.STROKE; strokeWidth = 2.8f * s
+                pathEffect = DashPathEffect(floatArrayOf(6f * s, 4f * s), 0f)
+            })
+            if (training) {
+                c.drawLine(x(16f), y(32f), x(48f), y(32f), Paint(main).apply { strokeWidth = 3f * s })
+                c.drawRoundRect(RectF(x(12f), y(24f), x(18f), y(40f)), 2f * s, 2f * s, accentFill)
+                c.drawRoundRect(RectF(x(46f), y(24f), x(52f), y(40f)), 2f * s, 2f * s, accentFill)
+            } else {
+                val leaf = android.graphics.Path().apply {
+                    moveTo(x(22f), y(38f))
+                    cubicTo(x(22f), y(22f), x(42f), y(18f), x(44f), y(22f))
+                    cubicTo(x(44f), y(36f), x(30f), y(42f), x(22f), y(38f))
+                    close()
+                }
+                c.drawPath(leaf, softFill); c.drawPath(leaf, main)
+                c.drawLine(x(24f), y(37f), x(38f), y(25f), accentThin)
+            }
+        }
+        else -> { // "lifter"
+            if (training) {
+                c.drawLine(x(8f), y(18f), x(56f), y(18f), accentStroke)
+                c.drawRoundRect(RectF(x(5f), y(12f), x(10f), y(24f)), 1.5f * s, 1.5f * s, accentFill)
+                c.drawRoundRect(RectF(x(54f), y(12f), x(59f), y(24f)), 1.5f * s, 1.5f * s, accentFill)
+                c.drawCircle(x(32f), y(24f), 5f * s, main)
+                val arms = android.graphics.Path().apply {
+                    moveTo(x(20f), y(18f)); lineTo(x(24f), y(31f)); lineTo(x(40f), y(31f)); lineTo(x(44f), y(18f))
+                }
+                c.drawPath(arms, main)
+                c.drawLine(x(32f), y(31f), x(32f), y(44f), main)
+                c.drawLine(x(32f), y(44f), x(24f), y(56f), main)
+                c.drawLine(x(32f), y(44f), x(40f), y(56f), main)
+            } else {
+                c.drawCircle(x(30f), y(18f), 5f * s, main)
+                c.drawLine(x(30f), y(23f), x(30f), y(40f), main)
+                val stretch = android.graphics.Path().apply {
+                    moveTo(x(30f), y(28f)); cubicTo(x(20f), y(26f), x(17f), y(20f), x(20f), y(14f))
+                }
+                c.drawPath(stretch, Paint(main).apply { color = accentColor })
+                c.drawLine(x(30f), y(28f), x(42f), y(33f), main)
+                c.drawLine(x(30f), y(40f), x(20f), y(54f), main)
+                c.drawLine(x(30f), y(40f), x(42f), y(54f), main)
+                c.drawRoundRect(RectF(x(44f), y(29f), x(52f), y(37f)), 2f * s, 2f * s, Paint(thin).apply { color = accentColor })
+                val steam = android.graphics.Path().apply {
+                    moveTo(x(47f), y(25f)); cubicTo(x(48f), y(21f), x(50f), y(21f), x(50f), y(17f))
+                }
+                c.drawPath(steam, Paint(thin).apply { color = accentColor; alpha = 216 })
+            }
+        }
+    }
+}
+
