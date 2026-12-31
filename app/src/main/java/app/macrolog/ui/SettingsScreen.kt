@@ -100,6 +100,8 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
     var schedule by rememberSaveable { mutableStateOf("0000000") }
     var detect by rememberSaveable { mutableStateOf(true) }
     var eatBack by rememberSaveable { mutableIntStateOf(0) }
+    var rebalanceEnabled by rememberSaveable { mutableStateOf(false) }
+    var rebalanceDays by rememberSaveable { mutableIntStateOf(3) }
     var unit by rememberSaveable { mutableStateOf("lb") }
     var showKey by rememberSaveable { mutableStateOf(false) }
     var reminders by remember { mutableStateOf(DEFAULT_REMINDERS) }
@@ -151,6 +153,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
             kcal = s.kcal.toString(); protein = s.protein.toString(); carbs = s.carbs.toString(); fat = s.fat.toString()
             tKcal = s.trainKcal.toString(); tProtein = s.trainProtein.toString(); tCarbs = s.trainCarbs.toString(); tFat = s.trainFat.toString()
             schedule = s.schedule; detect = s.detectTraining; eatBack = s.eatBack; unit = s.weightUnit
+            rebalanceEnabled = s.rebalanceEnabled; rebalanceDays = s.rebalanceDays
             reminders = s.reminders; profile = s.profile
             contextTagsText = s.contextTags.joinToString(", ")
             loaded = true
@@ -249,6 +252,20 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                     fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(bottom = 10.dp),
                 )
                 Segmented(listOf(0, 50, 100), eatBack, { when (it) { 0 -> "Off"; 50 -> "Half"; else -> "All" } }) { eatBack = it }
+            }
+            }
+            val rebalanceCard: @Composable () -> Unit = {
+            SoftCard {
+                SwitchRow(
+                    "Smart calorie rebalance",
+                    "Smooth yesterday's overage over 2–3 days. Capped at -250 kcal/day, never below 1,200 kcal, and keeps protein protected.",
+                    rebalanceEnabled,
+                ) { rebalanceEnabled = it }
+                if (rebalanceEnabled) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Smoothing window", fontSize = 13.sp, color = p.mute, modifier = Modifier.padding(bottom = 6.dp))
+                    Segmented(listOf(2, 3), rebalanceDays, { "$it days" }) { rebalanceDays = it }
+                }
             }
             }
             val healthCard: @Composable () -> Unit = {
@@ -566,7 +583,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                     when (section) {
                         "theme" -> { themeCard(); drawingsCard() }
                         "gemini" -> apiCard()
-                        "goals" -> goalsCard()
+                        "goals" -> { goalsCard(); rebalanceCard() }
                         "gym" -> { trainingCard(); burnedCard() }
                         "reminders" -> remindersCard()
                         "health" -> healthCard()
@@ -625,6 +642,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                             trainKcal = tKcal.toIntOrNull()?.takeIf { it > 0 } ?: d.trainKcal,
                             trainProtein = num(tProtein, d.trainProtein), trainCarbs = num(tCarbs, d.trainCarbs), trainFat = num(tFat, d.trainFat),
                             schedule = schedule, detectTraining = detect, eatBack = eatBack, weightUnit = unit,
+                            rebalanceEnabled = rebalanceEnabled, rebalanceDays = rebalanceDays,
                             illustrate = illustrate, reminders = reminders, profile = profile ?: s.profile,
                             contextTags = parsedTags,
                         )

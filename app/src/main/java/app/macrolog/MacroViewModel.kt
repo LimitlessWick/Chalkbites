@@ -19,8 +19,11 @@ import app.macrolog.data.DayPlan
 import app.macrolog.data.DayTotal
 import app.macrolog.data.Favorite
 import app.macrolog.data.FoodLookup
+import app.macrolog.data.RebalanceInfo
 import app.macrolog.data.automaticTraining
+import app.macrolog.data.computeRebalance
 import app.macrolog.data.planFor
+import kotlinx.coroutines.flow.Flow
 import app.macrolog.data.BackupIO
 import app.macrolog.data.Goals
 import app.macrolog.data.Reminders
@@ -61,12 +64,28 @@ val CONTEXT_TAGS = listOf("Homemade", "No added sugar", "Olive oil", "Half porti
 val PORTIONS = listOf(0.5, 1.0, 1.5, 2.0)
 private val HHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-data class Macros(val kcal: Double = 0.0, val protein: Double = 0.0, val carbs: Double = 0.0, val fat: Double = 0.0) {
-    operator fun plus(o: Macros) = Macros(kcal + o.kcal, protein + o.protein, carbs + o.carbs, fat + o.fat)
+data class Macros(
+    val kcal: Double = 0.0,
+    val protein: Double = 0.0,
+    val carbs: Double = 0.0,
+    val fat: Double = 0.0,
+    val fiber: Double = 0.0,
+    val sugar: Double = 0.0,
+    val sodium: Double = 0.0,
+    val satFat: Double = 0.0,
+    val potassium: Double = 0.0,
+) {
+    operator fun plus(o: Macros) = Macros(
+        kcal + o.kcal, protein + o.protein, carbs + o.carbs, fat + o.fat,
+        fiber + o.fiber, sugar + o.sugar, sodium + o.sodium, satFat + o.satFat, potassium + o.potassium,
+    )
 }
 
 fun List<Meal>.totals() = fold(Macros()) { a, m ->
-    a + Macros(m.kcal.toDouble(), m.protein.toDouble(), m.carbs.toDouble(), m.fat.toDouble())
+    a + Macros(
+        m.kcal.toDouble(), m.protein.toDouble(), m.carbs.toDouble(), m.fat.toDouble(),
+        m.fiber.toDouble(), m.sugar.toDouble(), m.sodium.toDouble(), m.satFat.toDouble(), m.potassium.toDouble(),
+    )
 }
 
 sealed interface EstimateState {
@@ -77,15 +96,32 @@ sealed interface EstimateState {
 }
 
 /** An item row you can edit; numbers are kept as text so the fields type naturally. */
-class EditItem(name: String, grams: Double, kcal: Double, p: Double, c: Double, f: Double) {
+class EditItem(
+    name: String,
+    grams: Double,
+    kcal: Double,
+    p: Double,
+    c: Double,
+    f: Double,
+    fiber: Double = 0.0,
+    sugar: Double = 0.0,
+    sodium: Double = 0.0,
+    satFat: Double = 0.0,
+    potassium: Double = 0.0,
+) {
     var name by mutableStateOf(name)
     var grams by mutableStateOf(fmt(grams))
     var kcal by mutableStateOf(fmt(kcal))
     var protein by mutableStateOf(fmt(p))
     var carbs by mutableStateOf(fmt(c))
     var fat by mutableStateOf(fmt(f))
+    var fiber by mutableStateOf(fiber)
+    var sugar by mutableStateOf(sugar)
+    var sodium by mutableStateOf(sodium)
+    var satFat by mutableStateOf(satFat)
+    var potassium by mutableStateOf(potassium)
 
-    fun macros() = Macros(num(kcal), num(protein), num(carbs), num(fat))
+    fun macros() = Macros(num(kcal), num(protein), num(carbs), num(fat), fiber, sugar, sodium, satFat, potassium)
 
     /** Changing grams scales the macros with it, so "it was more like 300 g" just works. */
     fun updateGrams(text: String) {
@@ -95,6 +131,7 @@ class EditItem(name: String, grams: Double, kcal: Double, p: Double, c: Double, 
             val s = new / old
             kcal = fmt(num(kcal) * s); protein = fmt(num(protein) * s)
             carbs = fmt(num(carbs) * s); fat = fmt(num(fat) * s)
+            fiber *= s; sugar *= s; sodium *= s; satFat *= s; potassium *= s
         }
         grams = text
     }
@@ -102,10 +139,15 @@ class EditItem(name: String, grams: Double, kcal: Double, p: Double, c: Double, 
     fun toItem(mult: Double) = MealItem(
         name = name.ifBlank { "Item" }, grams = round(num(grams) * mult), kcal = round(num(kcal) * mult),
         protein = round(num(protein) * mult), carbs = round(num(carbs) * mult), fat = round(num(fat) * mult),
+        fiber = round(fiber * mult), sugar = round(sugar * mult), sodium = round(sodium * mult),
+        satFat = round(satFat * mult), potassium = round(potassium * mult),
     )
 
     companion object {
-        fun from(i: MealItem) = EditItem(i.name, i.grams, i.kcal, i.protein, i.carbs, i.fat)
+        fun from(i: MealItem) = EditItem(
+            i.name, i.grams, i.kcal, i.protein, i.carbs, i.fat,
+            i.fiber, i.sugar, i.sodium, i.satFat, i.potassium,
+        )
         fun blank() = EditItem("Item", 0.0, 0.0, 0.0, 0.0, 0.0)
         fun num(s: String) = s.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() } ?: 0.0
         fun fmt(d: Double) = if (d <= 0) "0" else d.roundToInt().toString()
@@ -205,8 +247,22 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
     // ---------- the day's goals: training / rest, calories burned ----------
     val dayHealth = MutableStateFlow(DayHealth())
 
+    private val yesterdayMeals: Flow<List<Meal>> = day
+        .flatMapLatest { dao.forDate(it.minusDays(1).toString()) }
+
     val plan: StateFlow<DayPlan> = combine(settings, day, dayHealth) { s, d, h -> planFor(s, d, h.exercised, h.burned) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, planFor(AppSettings(), LocalDate.now(), null, null))
+
+    val rebalance: StateFlow<RebalanceInfo> = combine(settings, day, plan, yesterdayMeals) { s, d, p, yMeals ->
+        val yDate = d.minusDays(1)
+        val yGoal = planFor(s, yDate, null, null).goals.kcal
+        val yEaten = if (yMeals.isEmpty()) null else yMeals.sumOf { it.kcal }
+        computeRebalance(s, d, p.goals.kcal, yEaten, yGoal)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, RebalanceInfo())
+
+    fun toggleRebalanceSkip() {
+        viewModelScope.launch { settingsRepo.toggleRebalanceSkip(day.value) }
+    }
 
     /** The latest weekly check-in (loaded from disk on start). */
     var checkin by mutableStateOf<CheckInState>(CheckInState.Idle)
@@ -631,6 +687,8 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
                         name = r.name.ifBlank { "Packaged food" }.take(80),
                         grams = r.servingGrams.takeIf { it > 0 } ?: 100.0,
                         kcal = r.kcal, protein = r.protein, carbs = r.carbs, fat = r.fat,
+                        fiber = r.fiber, sugar = r.sugar, sodium = r.sodium,
+                        satFat = r.satFat, potassium = r.potassium,
                     )
                     val serving = r.servingText.ifBlank { "${item.grams.roundToInt()} g" }
                     addItemToMeal(item, "One serving ($serving) from the label. Change the grams if you had more or less.")
@@ -648,7 +706,10 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun estimateTotals(): Macros =
         items.fold(Macros()) { a, i -> a + i.macros() }.let {
-            Macros(it.kcal * portion, it.protein * portion, it.carbs * portion, it.fat * portion)
+            Macros(
+                it.kcal * portion, it.protein * portion, it.carbs * portion, it.fat * portion,
+                it.fiber * portion, it.sugar * portion, it.sodium * portion, it.satFat * portion, it.potassium * portion,
+            )
         }
 
     fun saveMeal(onSaved: () -> Unit) {
@@ -669,6 +730,8 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
             carbs = t.carbs.roundToInt(), fat = t.fat.roundToInt(),
             photoPath = keep?.absolutePath, createdAt = edit?.createdAt ?: System.currentTimeMillis(),
             artPath = keepArt?.absolutePath,
+            fiber = t.fiber.roundToInt(), sugar = t.sugar.roundToInt(), sodium = t.sodium.roundToInt(),
+            satFat = t.satFat.roundToInt(), potassium = t.potassium.roundToInt(),
         )
         val favorite = saveFavorite
         val dropped = dropOnSave.toList()
@@ -696,6 +759,7 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
                 id = existing?.id ?: 0, name = m.name, type = m.type, itemsJson = m.itemsJson,
                 kcal = m.kcal, protein = m.protein, carbs = m.carbs, fat = m.fat,
                 artPath = artCopy ?: existing?.artPath, createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+                fiber = m.fiber, sugar = m.sugar, sodium = m.sodium, satFat = m.satFat, potassium = m.potassium,
             )
         )
         if (artCopy != null) withContext(Dispatchers.IO) { existing?.artPath?.let { File(it).delete() } }
@@ -915,6 +979,11 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
                     protein = (it.protein * factor).roundToInt().toDouble(),
                     carbs = (it.carbs * factor).roundToInt().toDouble(),
                     fat = (it.fat * factor).roundToInt().toDouble(),
+                    fiber = (it.fiber * factor).roundToInt().toDouble(),
+                    sugar = (it.sugar * factor).roundToInt().toDouble(),
+                    sodium = (it.sodium * factor).roundToInt().toDouble(),
+                    satFat = (it.satFat * factor).roundToInt().toDouble(),
+                    potassium = (it.potassium * factor).roundToInt().toDouble(),
                 )
             }
         val updated = meal.copy(
@@ -922,6 +991,11 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
             protein = (meal.protein * factor).roundToInt().coerceAtLeast(0),
             carbs = (meal.carbs * factor).roundToInt().coerceAtLeast(0),
             fat = (meal.fat * factor).roundToInt().coerceAtLeast(0),
+            fiber = (meal.fiber * factor).roundToInt().coerceAtLeast(0),
+            sugar = (meal.sugar * factor).roundToInt().coerceAtLeast(0),
+            sodium = (meal.sodium * factor).roundToInt().coerceAtLeast(0),
+            satFat = (meal.satFat * factor).roundToInt().coerceAtLeast(0),
+            potassium = (meal.potassium * factor).roundToInt().coerceAtLeast(0),
             itemsJson = if (scaledItems.isNotEmpty()) json.encodeToString(itemsSerializer, scaledItems) else meal.itemsJson,
         )
         dao.insert(updated)

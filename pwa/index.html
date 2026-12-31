@@ -436,7 +436,45 @@ function sumMeals(list) {
   return list.reduce((a, m) => ({
     kcal: a.kcal + (m.kcal||0), protein: a.protein + (m.protein||0),
     carbs: a.carbs + (m.carbs||0), fat: a.fat + (m.fat||0),
-  }), { kcal:0, protein:0, carbs:0, fat:0 });
+    fiber: a.fiber + (m.fiber||0), sugar: a.sugar + (m.sugar||0),
+    sodium: a.sodium + (m.sodium||0), satFat: a.satFat + (m.satFat||0),
+    potassium: a.potassium + (m.potassium||0),
+  }), { kcal:0, protein:0, carbs:0, fat:0, fiber:0, sugar:0, sodium:0, satFat:0, potassium:0 });
+}
+function computeRebalancePwa(iso, baseKcal) {
+  const s = db.settings;
+  const days = s.rebalanceDays === 2 ? 2 : 3;
+  if (!s.rebalanceEnabled) return { trimKcal: 0, rawTrim: 0, days, overage: 0, skipped: false };
+  const yIso = shiftIso(iso, -1);
+  const yMeals = mealsFor(yIso);
+  if (!yMeals.length) return { trimKcal: 0, rawTrim: 0, days, overage: 0, skipped: false };
+  const yGoal = dayGoals(yIso).kcal;
+  const yEaten = sumMeals(yMeals).kcal;
+  const overage = Math.max(0, yEaten - yGoal);
+  if (overage <= 0) return { trimKcal: 0, rawTrim: 0, days, overage: 0, skipped: false };
+  const skipped = Array.isArray(s.rebalanceSkipped) && s.rebalanceSkipped.includes(iso);
+  const raw = Math.min(250, Math.round(overage / days));
+  const applied = Math.min(raw, Math.max(0, baseKcal - 1200));
+  return { trimKcal: skipped ? 0 : applied, rawTrim: applied, days, overage, skipped };
+}
+function applyRebalancePwa(base, trimKcal) {
+  if (!trimKcal || trimKcal <= 0) return { ...base };
+  const ck = base.carbs * 4, fk = base.fat * 9, tot = Math.max(1, ck + fk);
+  const cutC = Math.round(trimKcal * (ck / tot));
+  const cutF = trimKcal - cutC;
+  return {
+    ...base,
+    kcal: Math.max(1200, base.kcal - trimKcal),
+    carbs: Math.max(0, base.carbs - Math.round(cutC / 4)),
+    fat: Math.max(0, base.fat - Math.round(cutF / 9)),
+  };
+}
+function toggleRebalanceSkipPwa(iso) {
+  if (!Array.isArray(db.settings.rebalanceSkipped)) db.settings.rebalanceSkipped = [];
+  const idx = db.settings.rebalanceSkipped.indexOf(iso);
+  if (idx >= 0) db.settings.rebalanceSkipped.splice(idx, 1);
+  else db.settings.rebalanceSkipped.push(iso);
+  saveData(); render();
 }
 function calcStreak() {
   const dates = new Set(db.meals.map(m => m.date));
@@ -586,12 +624,12 @@ async function handlePhotoFile(e, mode) {
 
   try {
     if (mode === 'label') {
-      const prompt = `Read the nutrition facts label in this photo PER SERVING. Return ONLY JSON: {"is_label":true,"name":"","serving_grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0}`;
+      const prompt = `Read the nutrition facts label in this photo PER SERVING. Return ONLY JSON: {"is_label":true,"name":"","serving_grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium":0,"satFat":0,"potassium":0}`;
       const raw = await geminiCall([{ inlineData: { mimeType: 'image/jpeg', data: img.base64 } }, { text: prompt }], 1024, true);
       const parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
       if (!parsed.is_label) throw new Error("Couldn't find a readable nutrition label.");
       r.name = parsed.name || 'Label food';
-      r.items = [{ name: r.name, grams: Math.round(parsed.serving_grams || 0), kcal: Math.round(parsed.kcal || 0), protein: Math.round(parsed.protein || 0), carbs: Math.round(parsed.carbs || 0), fat: Math.round(parsed.fat || 0) }];
+      r.items = [{ name: r.name, grams: Math.round(parsed.serving_grams || 0), kcal: Math.round(parsed.kcal || 0), protein: Math.round(parsed.protein || 0), carbs: Math.round(parsed.carbs || 0), fat: Math.round(parsed.fat || 0), fiber: Math.round(parsed.fiber || 0), sugar: Math.round(parsed.sugar || 0), sodium: Math.round(parsed.sodium || 0), satFat: Math.round(parsed.satFat || 0), potassium: Math.round(parsed.potassium || 0) }];
     } else {
       await runEstimateOnReview(img.base64);
       if (db.settings.illustrate && db.settings.apiKey) {
@@ -679,18 +717,29 @@ function reviewTotals(r) {
     protein: a.protein + Math.round((i.protein||0) * mult),
     carbs: a.carbs + Math.round((i.carbs||0) * mult),
     fat: a.fat + Math.round((i.fat||0) * mult),
-  }), { kcal:0, protein:0, carbs:0, fat:0 });
+    fiber: a.fiber + Math.round((i.fiber||0) * mult),
+    sugar: a.sugar + Math.round((i.sugar||0) * mult),
+    sodium: a.sodium + Math.round((i.sodium||0) * mult),
+    satFat: a.satFat + Math.round((i.satFat||0) * mult),
+    potassium: a.potassium + Math.round((i.potassium||0) * mult),
+  }), { kcal:0, protein:0, carbs:0, fat:0, fiber:0, sugar:0, sodium:0, satFat:0, potassium:0 });
 }
 function saveReview() {
   const r = ui.review; if (!r) return;
   const t = reviewTotals(r);
+  const mult = r.portion || 1;
   const scaledItems = (r.items || []).map(i => ({
     name: i.name || 'Item',
-    grams: Math.round((i.grams||0) * (r.portion||1)),
-    kcal: Math.round((i.kcal||0) * (r.portion||1)),
-    protein: Math.round((i.protein||0) * (r.portion||1)),
-    carbs: Math.round((i.carbs||0) * (r.portion||1)),
-    fat: Math.round((i.fat||0) * (r.portion||1)),
+    grams: Math.round((i.grams||0) * mult),
+    kcal: Math.round((i.kcal||0) * mult),
+    protein: Math.round((i.protein||0) * mult),
+    carbs: Math.round((i.carbs||0) * mult),
+    fat: Math.round((i.fat||0) * mult),
+    fiber: Math.round((i.fiber||0) * mult),
+    sugar: Math.round((i.sugar||0) * mult),
+    sodium: Math.round((i.sodium||0) * mult),
+    satFat: Math.round((i.satFat||0) * mult),
+    potassium: Math.round((i.potassium||0) * mult),
   }));
   const meal = {
     id: r.id || Date.now(),
@@ -698,6 +747,7 @@ function saveReview() {
     type: r.type, date: r.date, time: r.time,
     description: r.description || '', tags: r.tags || [],
     items: scaledItems, kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat,
+    fiber: t.fiber, sugar: t.sugar, sodium: t.sodium, satFat: t.satFat, potassium: t.potassium,
     photoDataUrl: r.artSvg ? '' : (r.photoDataUrl || ''),
     artSvg: r.artSvg || '',
   };
@@ -950,7 +1000,9 @@ function tapPwaFigure() {
 function renderToday() {
   const meals = mealsFor(ui.day);
   const totals = sumMeals(meals);
-  const goal = dayGoals(ui.day);
+  const baseGoal = dayGoals(ui.day);
+  const reb = computeRebalancePwa(ui.day, baseGoal.kcal);
+  const goal = applyRebalancePwa(baseGoal, reb.trimKcal);
   const training = isTrainingDay(ui.day);
   const left = goal.kcal - totals.kcal;
   const rawPct = goal.kcal > 0 ? Math.round((totals.kcal / goal.kcal) * 100) : 0;
@@ -970,6 +1022,20 @@ function renderToday() {
       <div style="height:5px;border-radius:99px;background:var(--chip);margin-top:5px;overflow:hidden;"><div style="height:100%;width:${fp}%;background:${col};border-radius:99px;transition:width .35s ease;"></div></div>
     </div>`;
   };
+  const rebBanner = (reb.overage > 0 && reb.rawTrim > 0)
+    ? `<div class="between" style="margin-bottom:10px;padding:8px 12px;border-radius:12px;font-size:12px;background:${reb.skipped?'var(--soft)':'rgba(255,224,125,0.12)'};border:1px dashed ${reb.skipped?'var(--line)':'var(--c)'};">
+        <span style="font-weight:600;color:${reb.skipped?'var(--mute)':'var(--ink)'};">${reb.skipped?'Rebalance skipped for today':`Adjusted −${reb.rawTrim} kcal · smoothing yesterday over ${reb.days}d`}</span>
+        <button style="background:none;border:none;color:var(--c);font-family:inherit;font-weight:700;text-decoration:underline;cursor:pointer;" onclick="toggleRebalanceSkipPwa('${ui.day}')">${reb.skipped?'Re-apply':'Skip'}</button>
+      </div>` : '';
+  const mChip = (l, v, c) => `<div style="background:var(--soft);border:1px solid ${c};border-radius:10px;padding:6px 8px;text-align:center;"><div style="font-size:9px;font-weight:700;color:${c};">${l}</div><div style="font-size:13px;font-weight:700;margin-top:1px;">${v}</div></div>`;
+  const microsHtml = `<div class="card" style="margin-top:10px;padding:11px 13px;cursor:pointer;" onclick="ui.microsOpen=!ui.microsOpen;render();">
+      <div class="between">
+        <span style="font-size:13px;font-weight:700;">Micros (totals)</span>
+        <span class="xs mute">${ui.microsOpen ? 'Hide ▴' : `${totals.fiber}g fiber · ${totals.sodium.toLocaleString()}mg Na ▾`}</span>
+      </div>
+      ${ui.microsOpen ? `<div class="grid-3" style="margin-top:8px;">${mChip('FIBER', totals.fiber+'g', 'var(--p)')}${mChip('SUGAR', totals.sugar+'g', 'var(--c)')}${mChip('SAT FAT', totals.satFat+'g', 'var(--f)')}</div>
+        <div class="grid-2" style="margin-top:6px;">${mChip('SODIUM', totals.sodium.toLocaleString()+' mg', 'var(--f)')}${mChip('POTASSIUM', totals.potassium.toLocaleString()+' mg', 'var(--p)')}</div>` : ''}
+    </div>`;
   return `
     <div class="between" style="margin-bottom:8px;">
       <h1 class="title" style="font-size:30px;margin:0;"><span class="chalk-underline">${dayTitle(ui.day)}</span></h1>
@@ -998,6 +1064,7 @@ function renderToday() {
         ${ui.day === today ? 'Share today' : 'Share day'}
       </button>
     </div>
+    ${rebBanner}
     <div class="card" style="padding:15px;">
       ${ui.figTip ? `<div style="background:var(--btn);color:var(--btn-ink);font-size:12px;font-weight:700;padding:5px 10px;border-radius:10px;margin-bottom:8px;">${esc(ui.figTip)}</div>` : ''}
       <div class="between" style="align-items:center;gap:12px;">
@@ -1022,6 +1089,7 @@ function renderToday() {
         ${pill('FAT', totals.fat, goal.fat, 'var(--f)')}
       </div>
     </div>
+    ${microsHtml}
     ${left > 60 ? `<button class="card between" style="width:100%;margin-top:10px;padding:11px 13px;cursor:pointer;border-color:var(--c);color:var(--c);font-family:inherit;font-size:13px;font-weight:700;" onclick="openSheet('suggest')"><span>Fill the gap: need ${lp}g P · ${left} kcal</span><span>Ideas ›</span></button>` : ''}
     <div class="between" style="margin:18px 2px 8px;">
       <span class="title" style="font-size:21px;">Meals</span>
@@ -1141,7 +1209,23 @@ function renderTrends() {
         <div><div class="title" style="font-size:22px;color:var(--c);">${avgC}g</div><div class="xs mute">Carbs</div></div>
         <div><div class="title" style="font-size:22px;color:var(--f);">${avgF}g</div><div class="xs mute">Fat</div></div>
       </div>
-    </div>`;
+    </div>
+    ${(() => {
+      const mAvg = k => logged.length ? Math.round(logged.reduce((s, d) => s + (d.totals[k] || 0), 0) / logged.length) : 0;
+      return `<div class="card" style="margin-top:12px;">
+        <div class="title" style="font-size:19px;margin-bottom:2px;">Micronutrients</div>
+        <div class="xs mute" style="margin-bottom:8px;">${logged.length ? 'Average per logged day over this period.' : 'Log a few meals to see daily micro averages.'}</div>
+        <div class="grid-3" style="text-align:center;margin-bottom:8px;">
+          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--p);">${mAvg('fiber')}g</div><div class="xs mute">Fiber</div></div>
+          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--c);">${mAvg('sugar')}g</div><div class="xs mute">Sugar</div></div>
+          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--f);">${mAvg('satFat')}g</div><div class="xs mute">Sat fat</div></div>
+        </div>
+        <div class="grid-2" style="text-align:center;">
+          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--f);">${mAvg('sodium').toLocaleString()} mg</div><div class="xs mute">Sodium</div></div>
+          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--p);">${mAvg('potassium').toLocaleString()} mg</div><div class="xs mute">Potassium</div></div>
+        </div>
+      </div>`;
+    })()}`;
 }
 
 async function runWeeklyCheckIn() {
@@ -1448,6 +1532,19 @@ function renderMe() {
           <label class="xs mute">Fat (g)<input class="input" id="g-tf" type="number" value="${s.training.fat}"/></label>
         </div>
         <button class="btn" onclick="saveGoals()">Save goals</button>
+      </div>
+      <div class="card" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+        <label class="between sm">
+          <div>
+            <div style="font-weight:700;">Smart calorie rebalance</div>
+            <div class="xs mute">Smooth yesterday's overage over 2–3 days · max −250/day · keeps protein</div>
+          </div>
+          <input type="checkbox" ${s.rebalanceEnabled?'checked':''} onchange="db.settings.rebalanceEnabled=this.checked;saveData();render();"/>
+        </label>
+        ${s.rebalanceEnabled ? `<div class="grid-2">
+          <button class="pill ${(s.rebalanceDays||3)===2?'active':''}" onclick="db.settings.rebalanceDays=2;saveData();render();">2 days</button>
+          <button class="pill ${(s.rebalanceDays||3)!==2?'active':''}" onclick="db.settings.rebalanceDays=3;saveData();render();">3 days</button>
+        </div>` : ''}
       </div>`;
   }
   if (ui.meSection === 'gym') {

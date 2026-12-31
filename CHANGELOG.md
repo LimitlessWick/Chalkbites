@@ -174,6 +174,17 @@
 - **PWA swipe gestures (`pwa/index.html`, `chalkbites-pwa-v9`):** added touch swipe-left to Delete (with Undo) and swipe-right to Copy on meal cards, removing the inline `✕` and `↻ Copy` buttons.
 - Bumped `versionCode = 24`, `versionName = "1.3.0"`.
 
+## v1.4.0: Everyday Micronutrients & Smart Calorie Rebalance
+- **Everyday Micronutrients — Totals + Trends (`Meal.kt`, `Backup.kt`, `GeminiClient.kt`, `MacroViewModel.kt`, `HomeScreen.kt`, `TrendsScreen.kt`, `pwa/index.html`):**
+  - Tracks **Fiber (g), Sugar (g), Sodium (mg), Sat fat (g), and Potassium (mg)** with a proper Room migration (`v3 → v4`, no destructive fallback) and backward-compatible JSON/CSV backups.
+  - Updated Gemini prompts (`estimate`, `readLabel`, `tweakMeal`) to estimate/read all 5 micros.
+  - Added a collapsible **Micros (totals)** card on **Today** and a **Micronutrients** daily averages card on **Trends** on both Android and iPhone PWA.
+- **Smart Calorie Rebalance (`Settings.kt`, `DayPlan.kt`, `MacroViewModel.kt`, `HomeScreen.kt`, `SettingsScreen.kt`, `pwa/index.html`):**
+  - Optional toggle (off by default) under **Me › Goals** with **2-day / 3-day** smoothing window.
+  - Smooths yesterday's overage with **`-250 kcal/day` max cap**, **`1,200 kcal` floor**, and **protein protected** (trims carbs/fat proportionally).
+  - Shows a subtle dashed banner on **Today** with one-tap **Skip / Re-apply**.
+- Bumped `versionCode = 25`, `versionName = "1.4.0"` and PWA cache `chalkbites-pwa-v10`.
+
 
 
 

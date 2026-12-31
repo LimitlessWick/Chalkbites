@@ -89,6 +89,7 @@ import app.macrolog.MacroViewModel
 import app.macrolog.QuickItem
 import app.macrolog.data.Meal
 import app.macrolog.data.TrainingSource
+import app.macrolog.data.applyRebalanceToGoals
 import app.macrolog.totals
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -122,6 +123,8 @@ fun HomeScreen(
     val p = LocalPalette.current
     val meals by vm.meals.collectAsStateWithLifecycle()
     val plan by vm.plan.collectAsStateWithLifecycle()
+    val rebalance by vm.rebalance.collectAsStateWithLifecycle()
+    val effectiveGoals = applyRebalanceToGoals(plan.goals, rebalance.trimKcal)
     val day by vm.day.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val streak by vm.streak.collectAsStateWithLifecycle()
@@ -134,14 +137,15 @@ fun HomeScreen(
     var quickAdd by remember { mutableStateOf(false) }
     var suggestOpen by remember { mutableStateOf(false) }
     var quickMacrosOpen by remember { mutableStateOf(false) }
+    var microsOpen by rememberSaveable { mutableStateOf(false) }
     var burstKey by remember { mutableStateOf(0) }
     var tipText by remember { mutableStateOf<String?>(null) }
     var celebratedDay by rememberSaveable { mutableStateOf("") }
 
     // Celebrate with chalk-dust confetti when daily protein goal is crossed.
-    LaunchedEffect(totals.protein, plan.goals.protein, day) {
+    LaunchedEffect(totals.protein, effectiveGoals.protein, day) {
         val dayKey = day.toString()
-        if (plan.goals.protein > 0 && totals.protein >= plan.goals.protein && celebratedDay != dayKey && meals.isNotEmpty()) {
+        if (effectiveGoals.protein > 0 && totals.protein >= effectiveGoals.protein && celebratedDay != dayKey && meals.isNotEmpty()) {
             celebratedDay = dayKey
             burstKey++
             if (settings.soundEffects) {
@@ -229,13 +233,13 @@ fun HomeScreen(
                                         dayLabel = label,
                                         training = plan.training,
                                         eatenKcal = totals.kcal.toInt(),
-                                        goalKcal = plan.goals.kcal,
+                                        goalKcal = effectiveGoals.kcal,
                                         protein = totals.protein.toInt(),
-                                        goalProtein = plan.goals.protein,
+                                        goalProtein = effectiveGoals.protein,
                                         carbs = totals.carbs.toInt(),
-                                        goalCarbs = plan.goals.carbs,
+                                        goalCarbs = effectiveGoals.carbs,
                                         fat = totals.fat.toInt(),
-                                        goalFat = plan.goals.fat,
+                                        goalFat = effectiveGoals.fat,
                                         streakDays = streak,
                                         themeId = settings.themeId,
                                         oledBlack = settings.oledBlack,
@@ -252,16 +256,53 @@ fun HomeScreen(
                     }
                 }
         }
+        val rebalanceBanner: @Composable () -> Unit = {
+            if (rebalance.overage > 0 && rebalance.rawTrim > 0) {
+                val bgCol = if (rebalance.skipped) p.soft else p.carbs.copy(alpha = 0.14f)
+                val borderCol = if (rebalance.skipped) p.line else p.carbs.copy(alpha = 0.6f)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(bgCol)
+                        .border(1.dp, borderCol, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        if (rebalance.skipped) "Rebalance skipped for today"
+                        else "Adjusted −${rebalance.rawTrim} kcal · smoothing yesterday over ${rebalance.days}d",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (rebalance.skipped) p.mute else p.ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        if (rebalance.skipped) "Re-apply" else "Skip",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = p.carbs,
+                        modifier = Modifier
+                            .clickable {
+                                if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.toggleRebalanceSkip()
+                            }
+                            .padding(start = 10.dp),
+                    )
+                }
+            }
+        }
         val summary: @Composable () -> Unit = {
                 HeroSummaryCard(
                     eatenKcal = totals.kcal,
-                    goalKcal = plan.goals.kcal,
+                    goalKcal = effectiveGoals.kcal,
                     protein = totals.protein,
-                    goalProtein = plan.goals.protein,
+                    goalProtein = effectiveGoals.protein,
                     carbs = totals.carbs,
-                    goalCarbs = plan.goals.carbs,
+                    goalCarbs = effectiveGoals.carbs,
                     fat = totals.fat,
-                    goalFat = plan.goals.fat,
+                    goalFat = effectiveGoals.fat,
                     training = plan.training,
                     onToggleDay = {
                         if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -269,8 +310,8 @@ fun HomeScreen(
                     },
                     onFigureTap = {
                         if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val leftP = (plan.goals.protein - totals.protein.toInt()).coerceAtLeast(0)
-                        val leftK = (plan.goals.kcal - totals.kcal.toInt()).coerceAtLeast(0)
+                        val leftP = (effectiveGoals.protein - totals.protein.toInt()).coerceAtLeast(0)
+                        val leftK = (effectiveGoals.kcal - totals.kcal.toInt()).coerceAtLeast(0)
                         tipText = if (leftP > 0) {
                             "${leftP}g protein left · ${leftK} kcal to go!"
                         } else {
@@ -288,9 +329,44 @@ fun HomeScreen(
         val streakRow: @Composable () -> Unit = {
                 StreakDotsRow(loggedDates = loggedDates, streak = streak)
         }
+        val microsCard: @Composable () -> Unit = {
+            SoftCard(
+                Modifier.clickable {
+                    if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    microsOpen = !microsOpen
+                },
+                padding = 12.dp,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Micros (totals)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.ink)
+                    Text(
+                        if (microsOpen) "Hide ▴" else "${totals.fiber.toInt()}g fiber · ${totals.sodium.toInt()}mg Na ▾",
+                        fontSize = 12.sp,
+                        color = p.mute,
+                    )
+                }
+                if (microsOpen) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        MicroChip("Fiber", "${totals.fiber.toInt()}g", p.protein, Modifier.weight(1f))
+                        MicroChip("Sugar", "${totals.sugar.toInt()}g", p.carbs, Modifier.weight(1f))
+                        MicroChip("Sat fat", "${totals.satFat.toInt()}g", p.fat, Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        MicroChip("Sodium", "%,d mg".format(totals.sodium.toInt()), p.fat, Modifier.weight(1f))
+                        MicroChip("Potassium", "%,d mg".format(totals.potassium.toInt()), p.protein, Modifier.weight(1f))
+                    }
+                }
+            }
+        }
         val gapChip: @Composable () -> Unit = {
-                val leftK = (plan.goals.kcal - totals.kcal.toInt())
-                val leftP = (plan.goals.protein - totals.protein.toInt()).coerceAtLeast(0)
+                val leftK = (effectiveGoals.kcal - totals.kcal.toInt())
+                val leftP = (effectiveGoals.protein - totals.protein.toInt()).coerceAtLeast(0)
                 if (leftK > 60) {
                     SoftCard(
                         Modifier.clickable {
@@ -356,6 +432,7 @@ fun HomeScreen(
                         header()
                         dayRow()
                         streakRow()
+                        rebalanceBanner()
                         summary()
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
@@ -396,6 +473,7 @@ fun HomeScreen(
                         contentPadding = PaddingValues(bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        item { microsCard() }
                         item { gapChip() }
                         item { mealsHeader() }
                         if (meals.isEmpty()) item { emptyCard() }
@@ -425,7 +503,9 @@ fun HomeScreen(
                 item { header() }
                 item { dayRow() }
                 item { streakRow() }
+                item { rebalanceBanner() }
                 item { summary() }
+                item { microsCard() }
                 item { gapChip() }
                 item { mealsHeader() }
                 if (meals.isEmpty()) item { emptyCard() }
@@ -953,3 +1033,20 @@ private fun MacroTag(color: Color, text: String) {
         Text(text, fontSize = 14.sp, color = LocalPalette.current.mute)
     }
 }
+
+@Composable
+private fun MicroChip(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    Column(
+        modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(p.soft)
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
+        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.ink)
+    }
+}
+

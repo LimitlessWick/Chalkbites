@@ -25,6 +25,11 @@ data class MealItem(
     val protein: Double = 0.0,
     val carbs: Double = 0.0,
     val fat: Double = 0.0,
+    val fiber: Double = 0.0,
+    val sugar: Double = 0.0,
+    val sodium: Double = 0.0,
+    val satFat: Double = 0.0,
+    val potassium: Double = 0.0,
 )
 
 @Entity(tableName = "meals")
@@ -44,6 +49,11 @@ data class Meal(
     val photoPath: String?,
     val createdAt: Long,
     val artPath: String? = null,   // the generated illustration shown in place of the photo
+    val fiber: Int = 0,
+    val sugar: Int = 0,
+    val sodium: Int = 0,
+    val satFat: Int = 0,
+    val potassium: Int = 0,
 )
 
 /** A meal saved for one-tap re-logging. */
@@ -59,6 +69,11 @@ data class Favorite(
     val fat: Int,
     val artPath: String?,      // its own copy of the drawing
     val createdAt: Long,
+    val fiber: Int = 0,
+    val sugar: Int = 0,
+    val sodium: Int = 0,
+    val satFat: Int = 0,
+    val potassium: Int = 0,
 )
 
 /** One day's totals, for trends and the widget. */
@@ -69,6 +84,11 @@ data class DayTotal(
     val carbs: Int,
     val fat: Int,
     val meals: Int,
+    val fiber: Int = 0,
+    val sugar: Int = 0,
+    val sodium: Int = 0,
+    val satFat: Int = 0,
+    val potassium: Int = 0,
 )
 
 @Dao
@@ -96,19 +116,25 @@ interface MealDao {
     suspend fun setArt(photo: String, art: String): Int
 
     @Query(
-        "SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, COUNT(*) AS meals " +
+        "SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, " +
+            "COUNT(*) AS meals, SUM(fiber) AS fiber, SUM(sugar) AS sugar, SUM(sodium) AS sodium, " +
+            "SUM(satFat) AS satFat, SUM(potassium) AS potassium " +
             "FROM meals WHERE date BETWEEN :from AND :to GROUP BY date ORDER BY date"
     )
     fun dailyTotals(from: String, to: String): Flow<List<DayTotal>>
 
     @Query(
-        "SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, COUNT(*) AS meals " +
+        "SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, " +
+            "COUNT(*) AS meals, SUM(fiber) AS fiber, SUM(sugar) AS sugar, SUM(sodium) AS sodium, " +
+            "SUM(satFat) AS satFat, SUM(potassium) AS potassium " +
             "FROM meals WHERE date = :date GROUP BY date"
     )
     suspend fun totalFor(date: String): DayTotal?
 
     @Query(
-        "SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, COUNT(*) AS meals " +
+        "SELECT date, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(carbs) AS carbs, SUM(fat) AS fat, " +
+            "COUNT(*) AS meals, SUM(fiber) AS fiber, SUM(sugar) AS sugar, SUM(sodium) AS sodium, " +
+            "SUM(satFat) AS satFat, SUM(potassium) AS potassium " +
             "FROM meals WHERE date BETWEEN :from AND :to GROUP BY date ORDER BY date"
     )
     suspend fun dailyTotalsOnce(from: String, to: String): List<DayTotal>
@@ -145,7 +171,7 @@ interface MealDao {
     suspend fun countSame(date: String, time: String, name: String, createdAt: Long): Int
 }
 
-@Database(entities = [Meal::class, Favorite::class], version = 3, exportSchema = false)
+@Database(entities = [Meal::class, Favorite::class], version = 4, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun meals(): MealDao
 
@@ -167,10 +193,22 @@ abstract class AppDb : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("meals", "favorites").forEach { table ->
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `fiber` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `sugar` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `sodium` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `satFat` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `potassium` INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+        }
+
         @Volatile private var instance: AppDb? = null
         fun get(context: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDb::class.java, "macrolog.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build().also { instance = it }
         }
     }

@@ -60,6 +60,11 @@ data class LabelReading(
     val protein: Double = 0.0,
     val carbs: Double = 0.0,
     val fat: Double = 0.0,
+    val fiber: Double = 0.0,
+    val sugar: Double = 0.0,
+    val sodium: Double = 0.0,
+    val satFat: Double = 0.0,
+    val potassium: Double = 0.0,
 )
 
 @Serializable
@@ -168,7 +173,7 @@ class GeminiClient {
             name: the product name if visible, otherwise a short description of the food.
             If the photo is not a nutrition label, or it's too blurry to read, set is_label to false.
             Reply with only JSON in this shape:
-            {"is_label":true,"name":"","serving_text":"serving size as printed, e.g. 2/3 cup (55g)","serving_grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0}
+            {"is_label":true,"name":"","serving_text":"serving size as printed, e.g. 2/3 cup (55g)","serving_grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium":0,"satFat":0,"potassium":0}
         """.trimIndent()
         val reply = call(apiKey, model, 1024, parts(listOf(image), prompt), jsonMode = true)
         val start = reply.indexOf('{')
@@ -222,7 +227,7 @@ class GeminiClient {
         instruction: String,
     ): Estimate {
         val current = items.joinToString("\n") {
-            "- ${it.name}: ${it.grams}g (${it.kcal} kcal, ${it.protein}g P, ${it.carbs}g C, ${it.fat}g F)"
+            "- ${it.name}: ${it.grams}g (${it.kcal} kcal, ${it.protein}g P, ${it.carbs}g C, ${it.fat}g F, ${it.fiber}g fiber, ${it.sugar}g sugar, ${it.sodium}mg sodium, ${it.satFat}g satFat, ${it.potassium}mg potassium)"
         }
         val prompt = """
             Adjust this logged meal according to the user's change request. Keep unchanged items as they are; modify, scale, add, or remove items as requested.
@@ -232,9 +237,9 @@ class GeminiClient {
 
             Change request: $instruction
 
-            Guidelines: use realistic standard nutrition values (kcal roughly 4*protein + 4*carbs + 9*fat for each item). Update the meal name only if the change warrants it.
+            Guidelines: use realistic standard nutrition values (kcal roughly 4*protein + 4*carbs + 9*fat for each item). Also estimate fiber (g), sugar (g), sodium (mg), satFat (g), and potassium (mg). Update the meal name only if the change warrants it.
             Reply with only JSON in this shape:
-            {"name":"meal name","items":[{"name":"component","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0}],"confidence":"low|medium|high","note":"one short sentence summarizing what changed"}
+            {"name":"meal name","items":[{"name":"component","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium":0,"satFat":0,"potassium":0}],"confidence":"low|medium|high","note":"one short sentence summarizing what changed"}
         """.trimIndent()
         val reply = call(apiKey, model, 2048, parts(emptyList(), prompt), jsonMode = true)
         val start = reply.indexOf('{')
@@ -352,10 +357,10 @@ class GeminiClient {
         Description from the user: ${description.ifBlank { "(none)" }}
         Context tags: ${context.joinToString(", ").ifBlank { "(none)" }}
 
-        Method: list each visible or described component separately, estimate its cooked weight in grams from typical plate and bowl sizes, and use standard nutrition values. Apply the tags: "Half portion" means the user ate half of what is shown; "Olive oil" means it was cooked with about 1 tbsp olive oil; "Restaurant meal" means generous portions and added fats; "Homemade" means modest added fats; "No added sugar" means no sugar in sauces or drinks. Make kcal roughly equal to 4*protein + 4*carbs + 9*fat for each item.
+        Method: list each visible or described component separately, estimate its cooked weight in grams from typical plate and bowl sizes, and use standard nutrition values. Also estimate fiber (g), sugar (g), sodium (mg), satFat (g), and potassium (mg). Apply the tags: "Half portion" means the user ate half of what is shown; "Olive oil" means it was cooked with about 1 tbsp olive oil; "Restaurant meal" means generous portions and added fats; "Homemade" means modest added fats; "No added sugar" means no sugar in sauces or drinks. Make kcal roughly equal to 4*protein + 4*carbs + 9*fat for each item.
 
         Reply with only JSON in this shape:
-        {"name":"short meal name","items":[{"name":"component","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0}],"confidence":"low|medium|high","note":"one short sentence on the biggest source of uncertainty"}
+        {"name":"short meal name","items":[{"name":"component","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium":0,"satFat":0,"potassium":0}],"confidence":"low|medium|high","note":"one short sentence on the biggest source of uncertainty"}
     """.trimIndent()
 }
 

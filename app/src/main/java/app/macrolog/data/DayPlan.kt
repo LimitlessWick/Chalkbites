@@ -36,3 +36,66 @@ fun planFor(s: AppSettings, date: LocalDate, exercised: Boolean?, burned: Double
 /** The automatic answer for a day, ignoring any manual switch. */
 fun automaticTraining(s: AppSettings, date: LocalDate, exercised: Boolean?) =
     (s.detectTraining && exercised == true) || s.scheduledTraining(date)
+
+const val MAX_REBALANCE_TRIM = 250
+
+/** Result of smoothing yesterday's calorie overage over 2–3 days. */
+data class RebalanceInfo(
+    val trimKcal: Int = 0,
+    val rawTrim: Int = 0,
+    val days: Int = 3,
+    val overage: Int = 0,
+    val capped: Boolean = false,
+    val floored: Boolean = false,
+    val skipped: Boolean = false,
+)
+
+/**
+ * Computes a gentle daily calorie trim to smooth yesterday's overage over [s.rebalanceDays] (2 or 3).
+ * Capped at [MAX_REBALANCE_TRIM] kcal/day and never pushes calories below [MIN_KCAL] (1200 kcal).
+ */
+fun computeRebalance(
+    s: AppSettings,
+    date: LocalDate,
+    baseKcal: Int,
+    yesterdayEaten: Int?,
+    yesterdayGoal: Int?,
+): RebalanceInfo {
+    val window = s.rebalanceDays.coerceIn(2, 3)
+    if (!s.rebalanceEnabled || yesterdayEaten == null || yesterdayGoal == null) {
+        return RebalanceInfo(days = window)
+    }
+    val overage = (yesterdayEaten - yesterdayGoal).coerceAtLeast(0)
+    if (overage <= 0) return RebalanceInfo(days = window)
+    val skipped = date.toString() in s.rebalanceSkippedDates
+    val raw = (overage.toDouble() / window).roundToInt()
+    val afterCap = raw.coerceAtMost(MAX_REBALANCE_TRIM)
+    val capped = raw > MAX_REBALANCE_TRIM
+    val maxAllowed = (baseKcal - MIN_KCAL).coerceAtLeast(0)
+    val applied = afterCap.coerceAtMost(maxAllowed)
+    val floored = afterCap > maxAllowed
+    return RebalanceInfo(
+        trimKcal = if (skipped) 0 else applied,
+        rawTrim = applied,
+        days = window,
+        overage = overage,
+        capped = capped,
+        floored = floored,
+        skipped = skipped,
+    )
+}
+
+/** Trims [trimKcal] proportionally from carbs and fat only, keeping protein intact. */
+fun applyRebalanceToGoals(base: Goals, trimKcal: Int): Goals {
+    if (trimKcal <= 0) return base
+    val carbKcal = base.carbs * 4.0
+    val fatKcal = base.fat * 9.0
+    val total = (carbKcal + fatKcal).coerceAtLeast(1.0)
+    val cutCarbKcal = (trimKcal * (carbKcal / total)).roundToInt()
+    val cutFatKcal = trimKcal - cutCarbKcal
+    return base.copy(
+        kcal = (base.kcal - trimKcal).coerceAtLeast(MIN_KCAL),
+        carbs = (base.carbs - (cutCarbKcal / 4.0).roundToInt()).coerceAtLeast(0),
+        fat = (base.fat - (cutFatKcal / 9.0).roundToInt()).coerceAtLeast(0),
+    )
+}

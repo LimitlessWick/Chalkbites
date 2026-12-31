@@ -2,10 +2,14 @@ package app.macrolog
 
 import app.macrolog.data.AppSettings
 import app.macrolog.data.AppUpdater
+import app.macrolog.data.Goals
+import app.macrolog.data.MAX_REBALANCE_TRIM
 import app.macrolog.data.MIN_KCAL
 import app.macrolog.data.Profile
 import app.macrolog.data.TrainingSource
+import app.macrolog.data.applyRebalanceToGoals
 import app.macrolog.data.calculateGoals
+import app.macrolog.data.computeRebalance
 import app.macrolog.data.planFor
 import app.macrolog.ui.formatTime12h
 import org.junit.Assert.assertEquals
@@ -63,5 +67,46 @@ class CoreLogicTest {
         assertEquals(TrainingSource.Workout, plan.source)
         assertEquals(200, plan.bonusKcal)
         assertEquals(s.trainKcal + 200, plan.goals.kcal)
+    }
+
+    @Test
+    fun computeRebalance_smoothsOverageAndRespectsCapAndSkip() {
+        val date = LocalDate.of(2026, 12, 31)
+        val s3 = AppSettings(rebalanceEnabled = true, rebalanceDays = 3)
+        val r1 = computeRebalance(s3, date, baseKcal = 2200, yesterdayEaten = 2650, yesterdayGoal = 2200)
+        assertEquals(150, r1.trimKcal)
+        assertEquals(false, r1.capped)
+
+        val rCap = computeRebalance(s3, date, baseKcal = 2200, yesterdayEaten = 3200, yesterdayGoal = 2200)
+        assertEquals(MAX_REBALANCE_TRIM, rCap.trimKcal)
+        assertTrue(rCap.capped)
+
+        val sSkip = s3.copy(rebalanceSkippedDates = setOf(date.toString()))
+        val rSkip = computeRebalance(sSkip, date, baseKcal = 2200, yesterdayEaten = 2650, yesterdayGoal = 2200)
+        assertEquals(0, rSkip.trimKcal)
+        assertEquals(150, rSkip.rawTrim)
+        assertTrue(rSkip.skipped)
+    }
+
+    @Test
+    fun computeRebalance_respectsMinKcalFloorAndOffDefault() {
+        val date = LocalDate.of(2026, 12, 31)
+        val off = computeRebalance(AppSettings(), date, baseKcal = 2200, yesterdayEaten = 2800, yesterdayGoal = 2200)
+        assertEquals(0, off.trimKcal)
+
+        val on = AppSettings(rebalanceEnabled = true, rebalanceDays = 2)
+        val nearFloor = computeRebalance(on, date, baseKcal = 1300, yesterdayEaten = 1900, yesterdayGoal = 1300)
+        assertEquals(100, nearFloor.trimKcal)
+        assertTrue(nearFloor.floored)
+    }
+
+    @Test
+    fun applyRebalanceToGoals_protectsProteinAndTrimsCarbsAndFat() {
+        val base = Goals(kcal = 2200, protein = 150, carbs = 220, fat = 70)
+        val adj = applyRebalanceToGoals(base, 150)
+        assertEquals(2050, adj.kcal)
+        assertEquals(150, adj.protein)
+        assertTrue(adj.carbs < base.carbs)
+        assertTrue(adj.fat < base.fat)
     }
 }

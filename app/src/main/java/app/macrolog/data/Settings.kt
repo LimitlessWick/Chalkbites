@@ -86,6 +86,10 @@ data class AppSettings(
     val checkinJson: String? = null,
     val lastBackupDate: String = "",
     val contextTags: List<String> = DEFAULT_CONTEXT_TAGS,
+    /** Smart calorie rebalance: smoothly trims overages over 2–3 days while protecting protein. Off by default. */
+    val rebalanceEnabled: Boolean = false,
+    val rebalanceDays: Int = 3,
+    val rebalanceSkippedDates: Set<String> = emptySet(),
 ) {
     val rest get() = Goals(kcal, protein, carbs, fat)
     val training get() = Goals(trainKcal, trainProtein, trainCarbs, trainFat)
@@ -126,6 +130,9 @@ class SettingsRepo(private val context: Context) {
         val checkin = stringPreferencesKey("checkin")
         val lastBackup = stringPreferencesKey("last_backup_date")
         val contextTags = stringPreferencesKey("context_tags")
+        val rebalanceEnabled = booleanPreferencesKey("rebalance_enabled")
+        val rebalanceDays = intPreferencesKey("rebalance_days")
+        val rebalanceSkipped = stringSetPreferencesKey("rebalance_skipped")
     }
 
     private fun encodeReminders(list: List<Reminder>) = list.joinToString(";") { "${it.type}=${if (it.on) 1 else 0}@${it.time}" }
@@ -182,6 +189,9 @@ class SettingsRepo(private val context: Context) {
             lastBackupDate = p[K.lastBackup] ?: "",
             contextTags = p[K.contextTags]?.split("||")?.map { it.trim() }?.filter { it.isNotEmpty() }
                 ?.takeIf { it.isNotEmpty() } ?: d.contextTags,
+            rebalanceEnabled = p[K.rebalanceEnabled] ?: d.rebalanceEnabled,
+            rebalanceDays = (p[K.rebalanceDays] ?: d.rebalanceDays).coerceIn(2, 3),
+            rebalanceSkippedDates = p[K.rebalanceSkipped].orEmpty(),
         )
     }
 
@@ -201,9 +211,21 @@ class SettingsRepo(private val context: Context) {
             it[K.oledBlack] = s.oledBlack
             it[K.figureStyle] = s.figureStyle
             it[K.soundEffects] = s.soundEffects
+            it[K.rebalanceEnabled] = s.rebalanceEnabled
+            it[K.rebalanceDays] = s.rebalanceDays.coerceIn(2, 3)
             it[K.reminders] = encodeReminders(s.reminders)
             it[K.contextTags] = s.contextTags.map { t -> t.trim() }.filter { t -> t.isNotEmpty() }.joinToString("||")
             s.profile?.let { pr -> it[K.profile] = Json.encodeToString(Profile.serializer(), pr) }
+        }
+    }
+
+    suspend fun toggleRebalanceSkip(date: LocalDate) {
+        val key = date.toString()
+        val cutoff = LocalDate.now().minusDays(60).toString()
+        context.dataStore.edit { p ->
+            val current = p[K.rebalanceSkipped].orEmpty().filter { it >= cutoff }.toMutableSet()
+            if (!current.remove(key)) current.add(key)
+            p[K.rebalanceSkipped] = current
         }
     }
 

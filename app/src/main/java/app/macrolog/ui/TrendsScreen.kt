@@ -221,6 +221,31 @@ fun TrendsScreen(vm: MacroViewModel, onBack: () -> Unit, onOpenDay: (LocalDate) 
                 }
             }
             }
+            val micros: @Composable () -> Unit = {
+            SoftCard {
+                Text("Micronutrients", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = p.ink)
+                Text(
+                    if (logged.isEmpty()) "Log a few meals to see daily micro averages." else "Average per logged day over this period.",
+                    fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(bottom = 10.dp),
+                )
+                val avgFiber = avg { byDate[it]!!.fiber.toDouble() }.roundToInt()
+                val avgSugar = avg { byDate[it]!!.sugar.toDouble() }.roundToInt()
+                val avgSodium = avg { byDate[it]!!.sodium.toDouble() }.roundToInt()
+                val avgSat = avg { byDate[it]!!.satFat.toDouble() }.roundToInt()
+                val avgPot = avg { byDate[it]!!.potassium.toDouble() }.roundToInt()
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        StatTile("Fiber", "${avgFiber}g", "Daily avg", Modifier.weight(1f))
+                        StatTile("Sugar", "${avgSugar}g", "Daily avg", Modifier.weight(1f))
+                        StatTile("Sat fat", "${avgSat}g", "Daily avg", Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        StatTile("Sodium", "%,d mg".format(avgSodium), "Daily avg", Modifier.weight(1f))
+                        StatTile("Potassium", "%,d mg".format(avgPot), "Daily avg", Modifier.weight(1f))
+                    }
+                }
+            }
+            }
             milestones()
             val weight: @Composable () -> Unit = {
             if (weights.size >= 1) {
@@ -245,10 +270,10 @@ fun TrendsScreen(vm: MacroViewModel, onBack: () -> Unit, onOpenDay: (LocalDate) 
                 // Unfolded: the calorie chart beside the macros and weight.
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1.2f)) { calories() }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { macros(); weight() }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { macros(); micros(); weight() }
                 }
             } else {
-                calories(); macros(); weight()
+                calories(); macros(); micros(); weight()
             }
             Spacer(Modifier.height(24.dp))
         }

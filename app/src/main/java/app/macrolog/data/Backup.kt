@@ -17,6 +17,7 @@ data class BackupMeal(
     val description: String = "", val context: String = "", val itemsJson: String = "[]",
     val kcal: Int, val protein: Int, val carbs: Int, val fat: Int, val createdAt: Long,
     val drawing: String? = null,
+    val fiber: Int = 0, val sugar: Int = 0, val sodium: Int = 0, val satFat: Int = 0, val potassium: Int = 0,
 )
 
 @Serializable
@@ -24,6 +25,7 @@ data class BackupFavorite(
     val name: String, val type: String, val itemsJson: String = "[]",
     val kcal: Int, val protein: Int, val carbs: Int, val fat: Int, val createdAt: Long,
     val drawing: String? = null,
+    val fiber: Int = 0, val sugar: Int = 0, val sodium: Int = 0, val satFat: Int = 0, val potassium: Int = 0,
 )
 
 @Serializable
@@ -37,7 +39,7 @@ data class BackupSettings(
 @Serializable
 data class Backup(
     val app: String = "Chalkbites",
-    val version: Int = 1,
+    val version: Int = 2,
     val exportedAt: String,
     val settings: BackupSettings,
     val meals: List<BackupMeal>,
@@ -63,11 +65,17 @@ object BackupIO {
                 s.schedule, s.detectTraining, s.eatBack, s.weightUnit, s.illustrate, s.reminders, s.profile,
             ),
             meals = dao.all().sortedBy { it.date + it.time }.map {
-                BackupMeal(it.date, it.time, it.type, it.name, it.description, it.context, it.itemsJson,
-                    it.kcal, it.protein, it.carbs, it.fat, it.createdAt, svg(it.artPath))
+                BackupMeal(
+                    it.date, it.time, it.type, it.name, it.description, it.context, it.itemsJson,
+                    it.kcal, it.protein, it.carbs, it.fat, it.createdAt, svg(it.artPath),
+                    it.fiber, it.sugar, it.sodium, it.satFat, it.potassium,
+                )
             },
             favorites = dao.allFavorites().map {
-                BackupFavorite(it.name, it.type, it.itemsJson, it.kcal, it.protein, it.carbs, it.fat, it.createdAt, svg(it.artPath))
+                BackupFavorite(
+                    it.name, it.type, it.itemsJson, it.kcal, it.protein, it.carbs, it.fat, it.createdAt, svg(it.artPath),
+                    it.fiber, it.sugar, it.sodium, it.satFat, it.potassium,
+                )
             },
         )
         out.bufferedWriter().use { it.write(json.encodeToString(Backup.serializer(), backup)) }
@@ -96,6 +104,7 @@ object BackupIO {
                     date = m.date, time = m.time, type = m.type, name = m.name, description = m.description,
                     context = m.context, itemsJson = m.itemsJson, kcal = m.kcal, protein = m.protein,
                     carbs = m.carbs, fat = m.fat, photoPath = null, createdAt = m.createdAt, artPath = saveSvg(m.drawing),
+                    fiber = m.fiber, sugar = m.sugar, sodium = m.sodium, satFat = m.satFat, potassium = m.potassium,
                 )
             )
             added++
@@ -104,8 +113,11 @@ object BackupIO {
         for (f in backup.favorites) {
             if (dao.favoriteNamed(f.name) != null) continue
             dao.insertFavorite(
-                Favorite(name = f.name, type = f.type, itemsJson = f.itemsJson, kcal = f.kcal, protein = f.protein,
-                    carbs = f.carbs, fat = f.fat, artPath = saveSvg(f.drawing), createdAt = f.createdAt)
+                Favorite(
+                    name = f.name, type = f.type, itemsJson = f.itemsJson, kcal = f.kcal, protein = f.protein,
+                    carbs = f.carbs, fat = f.fat, artPath = saveSvg(f.drawing), createdAt = f.createdAt,
+                    fiber = f.fiber, sugar = f.sugar, sodium = f.sodium, satFat = f.satFat, potassium = f.potassium,
+                )
             )
             favs++
         }
@@ -120,9 +132,9 @@ object BackupIO {
             return if (s.any { it == ',' || it == '"' || it == '\n' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
         }
         out.bufferedWriter().use { w ->
-            w.write("date,time,type,name,kcal,protein_g,carbs_g,fat_g,description\n")
+            w.write("date,time,type,name,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,sat_fat_g,potassium_mg,description\n")
             meals.forEach { m ->
-                w.write(listOf(m.date, m.time, m.type, m.name, m.kcal, m.protein, m.carbs, m.fat, m.description).joinToString(",") { q(it) })
+                w.write(listOf(m.date, m.time, m.type, m.name, m.kcal, m.protein, m.carbs, m.fat, m.fiber, m.sugar, m.sodium, m.satFat, m.potassium, m.description).joinToString(",") { q(it) })
                 w.write("\n")
             }
         }
