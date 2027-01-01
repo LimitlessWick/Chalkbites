@@ -51,24 +51,26 @@ data class RebalanceInfo(
 )
 
 /**
- * Computes a gentle daily calorie trim to smooth yesterday's overage over [s.rebalanceDays] (2 or 3).
+ * Computes a gentle daily calorie trim from the rolling [s.rebalanceDays] (2 or 3) prior days.
+ * Each day `i` in `1..window` with a calorie overage contributes `overage / window` kcal,
+ * so e.g. a +450 kcal Friday smoothly carries -150/day across Saturday, Sunday, and Monday.
  * Capped at [MAX_REBALANCE_TRIM] kcal/day and never pushes calories below [MIN_KCAL] (1200 kcal).
  */
-fun computeRebalance(
+fun computeRollingRebalance(
     s: AppSettings,
     date: LocalDate,
     baseKcal: Int,
-    yesterdayEaten: Int?,
-    yesterdayGoal: Int?,
+    priorDays: List<Pair<Int, Int>>,
 ): RebalanceInfo {
     val window = s.rebalanceDays.coerceIn(2, 3)
-    if (!s.rebalanceEnabled || yesterdayEaten == null || yesterdayGoal == null) {
+    if (!s.rebalanceEnabled || priorDays.isEmpty()) {
         return RebalanceInfo(days = window)
     }
-    val overage = (yesterdayEaten - yesterdayGoal).coerceAtLeast(0)
-    if (overage <= 0) return RebalanceInfo(days = window)
+    val relevant = priorDays.take(window)
+    val totalOverage = relevant.sumOf { (eaten, goal) -> (eaten - goal).coerceAtLeast(0) }
+    if (totalOverage <= 0) return RebalanceInfo(days = window)
     val skipped = date.toString() in s.rebalanceSkippedDates
-    val raw = (overage.toDouble() / window).roundToInt()
+    val raw = (totalOverage.toDouble() / window).roundToInt()
     val afterCap = raw.coerceAtMost(MAX_REBALANCE_TRIM)
     val capped = raw > MAX_REBALANCE_TRIM
     val maxAllowed = (baseKcal - MIN_KCAL).coerceAtLeast(0)
@@ -78,11 +80,24 @@ fun computeRebalance(
         trimKcal = if (skipped) 0 else applied,
         rawTrim = applied,
         days = window,
-        overage = overage,
+        overage = totalOverage,
         capped = capped,
         floored = floored,
         skipped = skipped,
     )
+}
+
+/** Single-day convenience wrapper delegating to [computeRollingRebalance]. */
+fun computeRebalance(
+    s: AppSettings,
+    date: LocalDate,
+    baseKcal: Int,
+    yesterdayEaten: Int?,
+    yesterdayGoal: Int?,
+): RebalanceInfo = if (yesterdayEaten == null || yesterdayGoal == null) {
+    RebalanceInfo(days = s.rebalanceDays.coerceIn(2, 3))
+} else {
+    computeRollingRebalance(s, date, baseKcal, listOf(yesterdayEaten to yesterdayGoal))
 }
 
 /** Trims [trimKcal] proportionally from carbs and fat only, keeping protein intact. */

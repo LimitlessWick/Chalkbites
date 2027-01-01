@@ -48,6 +48,32 @@ data class Profile(
     val proteinPerLb: Double = 0.8,
 )
 
+@Serializable
+data class ComboMeal(
+    val name: String,
+    val type: String = "Meal",
+    val kcal: Int = 0,
+    val protein: Int = 0,
+    val carbs: Int = 0,
+    val fat: Int = 0,
+    val fiber: Int = 0,
+    val sugar: Int = 0,
+    val sodium: Int = 0,
+    val satFat: Int = 0,
+    val potassium: Int = 0,
+    val itemsJson: String = "[]",
+)
+
+@Serializable
+data class MealCombo(
+    val id: String,
+    val name: String,
+    val meals: List<ComboMeal> = emptyList(),
+) {
+    val totalKcal get() = meals.sumOf { it.kcal }
+    val totalProtein get() = meals.sumOf { it.protein }
+}
+
 data class AppSettings(
     val apiKey: String = "",
     val model: String = DEFAULT_MODEL,
@@ -90,6 +116,8 @@ data class AppSettings(
     val rebalanceEnabled: Boolean = false,
     val rebalanceDays: Int = 3,
     val rebalanceSkippedDates: Set<String> = emptySet(),
+    /** Saved meal combos for one-tap logging (JSON in DataStore — no DB migration needed). */
+    val combos: List<MealCombo> = emptyList(),
 ) {
     val rest get() = Goals(kcal, protein, carbs, fat)
     val training get() = Goals(trainKcal, trainProtein, trainCarbs, trainFat)
@@ -133,7 +161,11 @@ class SettingsRepo(private val context: Context) {
         val rebalanceEnabled = booleanPreferencesKey("rebalance_enabled")
         val rebalanceDays = intPreferencesKey("rebalance_days")
         val rebalanceSkipped = stringSetPreferencesKey("rebalance_skipped")
+        val combos = stringPreferencesKey("combos_json")
     }
+
+    private val combosJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val combosSerializer = kotlinx.serialization.builtins.ListSerializer(MealCombo.serializer())
 
     private fun encodeReminders(list: List<Reminder>) = list.joinToString(";") { "${it.type}=${if (it.on) 1 else 0}@${it.time}" }
     private fun decodeReminders(s: String?): List<Reminder> {
@@ -192,7 +224,14 @@ class SettingsRepo(private val context: Context) {
             rebalanceEnabled = p[K.rebalanceEnabled] ?: d.rebalanceEnabled,
             rebalanceDays = (p[K.rebalanceDays] ?: d.rebalanceDays).coerceIn(2, 3),
             rebalanceSkippedDates = p[K.rebalanceSkipped].orEmpty(),
+            combos = p[K.combos]?.let { raw ->
+                runCatching { combosJson.decodeFromString(combosSerializer, raw) }.getOrNull()
+            } ?: emptyList(),
         )
+    }
+
+    suspend fun saveCombos(list: List<MealCombo>) {
+        context.dataStore.edit { it[K.combos] = combosJson.encodeToString(combosSerializer, list) }
     }
 
     /** Saves what the Settings screen edits. Leaves day overrides and the widget cache alone. */

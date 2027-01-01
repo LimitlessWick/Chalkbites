@@ -19,9 +19,11 @@ import app.macrolog.data.DayPlan
 import app.macrolog.data.DayTotal
 import app.macrolog.data.Favorite
 import app.macrolog.data.FoodLookup
+import app.macrolog.data.ComboMeal
+import app.macrolog.data.MealCombo
 import app.macrolog.data.RebalanceInfo
 import app.macrolog.data.automaticTraining
-import app.macrolog.data.computeRebalance
+import app.macrolog.data.computeRollingRebalance
 import app.macrolog.data.planFor
 import kotlinx.coroutines.flow.Flow
 import app.macrolog.data.BackupIO
@@ -247,17 +249,22 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
     // ---------- the day's goals: training / rest, calories burned ----------
     val dayHealth = MutableStateFlow(DayHealth())
 
-    private val yesterdayMeals: Flow<List<Meal>> = day
-        .flatMapLatest { dao.forDate(it.minusDays(1).toString()) }
+    private val priorTotals: Flow<List<DayTotal>> = day
+        .flatMapLatest { d -> dao.dailyTotals(d.minusDays(3).toString(), d.minusDays(1).toString()) }
 
     val plan: StateFlow<DayPlan> = combine(settings, day, dayHealth) { s, d, h -> planFor(s, d, h.exercised, h.burned) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, planFor(AppSettings(), LocalDate.now(), null, null))
 
-    val rebalance: StateFlow<RebalanceInfo> = combine(settings, day, plan, yesterdayMeals) { s, d, p, yMeals ->
-        val yDate = d.minusDays(1)
-        val yGoal = planFor(s, yDate, null, null).goals.kcal
-        val yEaten = if (yMeals.isEmpty()) null else yMeals.sumOf { it.kcal }
-        computeRebalance(s, d, p.goals.kcal, yEaten, yGoal)
+    val rebalance: StateFlow<RebalanceInfo> = combine(settings, day, plan, priorTotals) { s, d, p, totals ->
+        val byDate = totals.associateBy { it.date }
+        val window = s.rebalanceDays.coerceIn(2, 3)
+        val priorDays = (1..window).mapNotNull { offset ->
+            val pDate = d.minusDays(offset.toLong())
+            val t = byDate[pDate.toString()] ?: return@mapNotNull null
+            val pGoal = planFor(s, pDate, null, null).goals.kcal
+            t.kcal to pGoal
+        }
+        computeRollingRebalance(s, d, p.goals.kcal, priorDays)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RebalanceInfo())
 
     fun toggleRebalanceSkip() {
@@ -874,6 +881,20 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
         message = "Logged $label · $kcal kcal"
     }
 
+    private suspend fun cloneMealForDate(m: Meal, targetDate: String, time: String = m.time): Meal {
+        val photoCopy = withContext(Dispatchers.IO) { Photos.copy(app, m.photoPath) }
+        val artCopy = withContext(Dispatchers.IO) { Photos.copy(app, m.artPath) }
+        val copy = m.copy(
+            id = 0,
+            date = targetDate,
+            time = time,
+            photoPath = photoCopy,
+            artPath = artCopy,
+            createdAt = System.currentTimeMillis(),
+        )
+        return copy.copy(id = dao.insert(copy))
+    }
+
     fun copyYesterday(onCopied: (List<Meal>) -> Unit = {}) = viewModelScope.launch {
         val targetDate = day.value
         val sourceMeals = dao.forDateOnce(targetDate.minusDays(1).toString())
@@ -881,10 +902,7 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
             message = "No meals found on ${targetDate.minusDays(1)}."
             return@launch
         }
-        val inserted = sourceMeals.map { m ->
-            val copy = m.copy(id = 0, date = targetDate.toString(), createdAt = System.currentTimeMillis())
-            copy.copy(id = dao.insert(copy))
-        }
+        val inserted = sourceMeals.map { m -> cloneMealForDate(m, targetDate.toString()) }
         pushToHealth(inserted)
         refreshWidget()
         onCopied(inserted)
@@ -905,13 +923,51 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
             message = "No $slotType found yesterday."
             return@launch
         }
-        val inserted = sourceMeals.map { m ->
-            val copy = m.copy(id = 0, date = targetDate.toString(), createdAt = System.currentTimeMillis())
-            copy.copy(id = dao.insert(copy))
-        }
+        val inserted = sourceMeals.map { m -> cloneMealForDate(m, targetDate.toString()) }
         pushToHealth(inserted)
         refreshWidget()
         onCopied(inserted)
+    }
+
+    fun saveComboFromMeals(name: String, selected: List<Meal>) = viewModelScope.launch {
+        val clean = name.trim().take(50)
+        if (clean.isBlank() || selected.isEmpty()) return@launch
+        val combo = MealCombo(
+            id = java.util.UUID.randomUUID().toString(),
+            name = clean,
+            meals = selected.map { m ->
+                ComboMeal(
+                    name = m.name, type = m.type,
+                    kcal = m.kcal, protein = m.protein, carbs = m.carbs, fat = m.fat,
+                    fiber = m.fiber, sugar = m.sugar, sodium = m.sodium, satFat = m.satFat, potassium = m.potassium,
+                    itemsJson = m.itemsJson,
+                )
+            },
+        )
+        settingsRepo.saveCombos(settings.value.combos + combo)
+        message = "Saved combo \"$clean\""
+    }
+
+    fun deleteCombo(id: String) = viewModelScope.launch {
+        settingsRepo.saveCombos(settings.value.combos.filterNot { it.id == id })
+    }
+
+    fun logCombo(combo: MealCombo, onLogged: (List<Meal>) -> Unit = {}) = viewModelScope.launch {
+        val targetDate = day.value.toString()
+        val nowTime = LocalTime.now().format(HHMM)
+        val inserted = combo.meals.mapIndexed { idx, cm ->
+            val meal = Meal(
+                id = 0, date = targetDate, time = nowTime, type = cm.type,
+                name = cm.name, description = "", context = "", itemsJson = cm.itemsJson,
+                kcal = cm.kcal, protein = cm.protein, carbs = cm.carbs, fat = cm.fat,
+                photoPath = null, artPath = null, createdAt = System.currentTimeMillis() + idx,
+                fiber = cm.fiber, sugar = cm.sugar, sodium = cm.sodium, satFat = cm.satFat, potassium = cm.potassium,
+            )
+            meal.copy(id = dao.insert(meal))
+        }
+        pushToHealth(inserted)
+        refreshWidget()
+        onLogged(inserted)
     }
 
     /** Adjusts the currently loaded meal items & macros using a short natural-language Gemini prompt. */
@@ -948,14 +1004,8 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun duplicateToToday(meal: Meal) = viewModelScope.launch {
         val today = LocalDate.now().toString()
-        val copy = meal.copy(
-            id = 0,
-            date = today,
-            time = LocalTime.now().format(HHMM),
-            createdAt = System.currentTimeMillis(),
-        )
-        val id = dao.insert(copy)
-        pushToHealth(listOf(copy.copy(id = id)))
+        val saved = cloneMealForDate(meal, today, LocalTime.now().format(HHMM))
+        pushToHealth(listOf(saved))
         refreshWidget()
         message = "Copied ${meal.name} to today"
     }

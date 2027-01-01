@@ -137,6 +137,7 @@ fun HomeScreen(
     var quickAdd by remember { mutableStateOf(false) }
     var suggestOpen by remember { mutableStateOf(false) }
     var quickMacrosOpen by remember { mutableStateOf(false) }
+    var saveComboOpen by remember { mutableStateOf(false) }
     var microsOpen by rememberSaveable { mutableStateOf(false) }
     var burstKey by remember { mutableStateOf(0) }
     var tipText by remember { mutableStateOf<String?>(null) }
@@ -272,7 +273,7 @@ fun HomeScreen(
                 ) {
                     Text(
                         if (rebalance.skipped) "Rebalance skipped for today"
-                        else "Adjusted −${rebalance.rawTrim} kcal · smoothing yesterday over ${rebalance.days}d",
+                        else "Adjusted −${rebalance.rawTrim} kcal · ${rebalance.days}d rolling balance",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (rebalance.skipped) p.mute else p.ink,
@@ -352,14 +353,14 @@ fun HomeScreen(
                 if (microsOpen) {
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        MicroChip("Fiber", "${totals.fiber.toInt()}g", p.protein, Modifier.weight(1f))
-                        MicroChip("Sugar", "${totals.sugar.toInt()}g", p.carbs, Modifier.weight(1f))
-                        MicroChip("Sat fat", "${totals.satFat.toInt()}g", p.fat, Modifier.weight(1f))
+                        MicroChip("Fiber", "${totals.fiber.toInt()}g", p.protein, "~30g", Modifier.weight(1f))
+                        MicroChip("Sugar", "${totals.sugar.toInt()}g", p.carbs, "<36g", Modifier.weight(1f))
+                        MicroChip("Sat fat", "${totals.satFat.toInt()}g", p.fat, "<20g", Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        MicroChip("Sodium", "%,d mg".format(totals.sodium.toInt()), p.fat, Modifier.weight(1f))
-                        MicroChip("Potassium", "%,d mg".format(totals.potassium.toInt()), p.protein, Modifier.weight(1f))
+                        MicroChip("Sodium", "%,d mg".format(totals.sodium.toInt()), p.fat, "<2,300mg", Modifier.weight(1f))
+                        MicroChip("Potassium", "%,d mg".format(totals.potassium.toInt()), p.protein, "~3,500mg", Modifier.weight(1f))
                     }
                 }
             }
@@ -631,6 +632,65 @@ fun HomeScreen(
                         }
                     }
                 }
+                if (settings.combos.isNotEmpty() || meals.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text("Meal combos", fontSize = 12.sp, color = p.mute, fontWeight = FontWeight.SemiBold)
+                            if (meals.isNotEmpty()) {
+                                Text(
+                                    "+ Save combo",
+                                    fontSize = 12.sp,
+                                    color = p.carbs,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { addSheetOpen = false; saveComboOpen = true },
+                                )
+                            }
+                        }
+                        if (settings.combos.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                settings.combos.forEach { combo ->
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(p.soft)
+                                            .border(1.dp, p.line, RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                addSheetOpen = false
+                                                vm.logCombo(combo) { logged ->
+                                                    scope.launch {
+                                                        val r = snack.showSnackbar(
+                                                            "Logged ${combo.name} (${logged.size} meals)",
+                                                            "Undo",
+                                                            duration = SnackbarDuration.Short,
+                                                        )
+                                                        if (r == SnackbarResult.ActionPerformed) logged.forEach(vm::delete)
+                                                    }
+                                                }
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(combo.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${combo.meals.size} meal${if (combo.meals.size == 1) "" else "s"} · ${combo.totalKcal} kcal · ${combo.totalProtein}g P", fontSize = 11.sp, color = p.mute)
+                                        }
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = "Delete combo ${combo.name}",
+                                            tint = p.mute,
+                                            modifier = Modifier.size(18.dp).clickable { vm.deleteCombo(combo.id) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 Box(
                     Modifier.fillMaxWidth().clickable { addSheetOpen = false; suggestOpen = true }.padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
@@ -640,6 +700,57 @@ fun HomeScreen(
                 Spacer(Modifier.height(10.dp))
             }
         }
+    }
+
+    if (saveComboOpen) {
+        var cName by remember { mutableStateOf("") }
+        val picked = remember { androidx.compose.runtime.mutableStateListOf<Long>().apply { addAll(meals.map { it.id }) } }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { saveComboOpen = false },
+            containerColor = p.panel,
+            title = { Text("Save meal combo", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, color = p.ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = cName,
+                        onValueChange = { cName = it.take(50) },
+                        label = { Text("Combo name (e.g. Post-workout)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text("Pick meals to include:", fontSize = 12.sp, color = p.mute)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        meals.forEach { m ->
+                            val isOn = m.id in picked
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isOn) p.carbs.copy(alpha = 0.16f) else p.soft)
+                                    .border(1.dp, if (isOn) p.carbs else p.line, RoundedCornerShape(10.dp))
+                                    .clickable { if (isOn) picked.remove(m.id) else picked.add(m.id) }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(m.name, fontSize = 13.sp, color = p.ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${m.kcal} kcal", fontSize = 12.sp, color = p.mute, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                PrimaryButton("Save combo") {
+                    val chosen = meals.filter { it.id in picked }
+                    if (cName.isNotBlank() && chosen.isNotEmpty()) {
+                        vm.saveComboFromMeals(cName, chosen)
+                        saveComboOpen = false
+                    }
+                }
+            },
+            dismissButton = { GhostButton("Cancel") { saveComboOpen = false } },
+        )
     }
 
     if (quickMacrosOpen) {
@@ -1035,7 +1146,7 @@ private fun MacroTag(color: Color, text: String) {
 }
 
 @Composable
-private fun MicroChip(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+private fun MicroChip(label: String, value: String, color: Color, hint: String = "", modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     Column(
         modifier
@@ -1047,6 +1158,7 @@ private fun MicroChip(label: String, value: String, color: Color, modifier: Modi
     ) {
         Text(label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
         Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.ink)
+        if (hint.isNotBlank()) Text(hint, fontSize = 10.sp, color = p.mute)
     }
 }
 

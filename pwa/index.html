@@ -445,17 +445,44 @@ function computeRebalancePwa(iso, baseKcal) {
   const s = db.settings;
   const days = s.rebalanceDays === 2 ? 2 : 3;
   if (!s.rebalanceEnabled) return { trimKcal: 0, rawTrim: 0, days, overage: 0, skipped: false };
-  const yIso = shiftIso(iso, -1);
-  const yMeals = mealsFor(yIso);
-  if (!yMeals.length) return { trimKcal: 0, rawTrim: 0, days, overage: 0, skipped: false };
-  const yGoal = dayGoals(yIso).kcal;
-  const yEaten = sumMeals(yMeals).kcal;
-  const overage = Math.max(0, yEaten - yGoal);
-  if (overage <= 0) return { trimKcal: 0, rawTrim: 0, days, overage: 0, skipped: false };
+  let totalOverage = 0;
+  for (let i = 1; i <= days; i++) {
+    const pIso = shiftIso(iso, -i);
+    const pMeals = mealsFor(pIso);
+    if (!pMeals.length) continue;
+    const pGoal = dayGoals(pIso).kcal;
+    totalOverage += Math.max(0, sumMeals(pMeals).kcal - pGoal);
+  }
+  if (totalOverage <= 0) return { trimKcal: 0, rawTrim: 0, days, overage: 0, skipped: false };
   const skipped = Array.isArray(s.rebalanceSkipped) && s.rebalanceSkipped.includes(iso);
-  const raw = Math.min(250, Math.round(overage / days));
+  const raw = Math.min(250, Math.round(totalOverage / days));
   const applied = Math.min(raw, Math.max(0, baseKcal - 1200));
-  return { trimKcal: skipped ? 0 : applied, rawTrim: applied, days, overage, skipped };
+  return { trimKcal: skipped ? 0 : applied, rawTrim: applied, days, overage: totalOverage, skipped };
+}
+function saveComboFromTodayPwa() {
+  const todayMeals = mealsFor(ui.day);
+  if (!todayMeals.length) { showToast('Log meals first to save a combo.'); return; }
+  const name = (prompt('Combo name (e.g. Post-workout):') || '').trim().slice(0, 50);
+  if (!name) return;
+  if (!Array.isArray(db.combos)) db.combos = [];
+  db.combos.push({
+    id: Date.now(),
+    name,
+    meals: todayMeals.map(m => JSON.parse(JSON.stringify({ ...m, photoDataUrl: '', artSvg: '' }))),
+  });
+  saveData(); renderOverlays(); showToast(`Saved combo "${name}"`);
+}
+function logComboPwa(id) {
+  const combo = (db.combos || []).find(c => c.id === id);
+  if (!combo) return;
+  const t = nowHHMM();
+  combo.meals.forEach((m, i) => db.meals.push({ ...JSON.parse(JSON.stringify(m)), id: Date.now() + i, date: ui.day, time: t }));
+  saveData(); closeSheet(); render();
+  showToast(`Logged ${combo.name} (${combo.meals.length} meal${combo.meals.length===1?'':'s'})`);
+}
+function deleteComboPwa(id) {
+  db.combos = (db.combos || []).filter(c => c.id !== id);
+  saveData(); renderOverlays();
 }
 function applyRebalancePwa(base, trimKcal) {
   if (!trimKcal || trimKcal <= 0) return { ...base };
@@ -653,7 +680,7 @@ async function runEstimateOnReview(base64Img = null) {
     const parts = [];
     const b64 = base64Img || (r.photoDataUrl ? r.photoDataUrl.split(',')[1] : null);
     if (b64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: b64 } });
-    const prompt = `Estimate the macronutrients of one meal${b64 ? ' shown in the attached photo' : ''}. Meal type: ${r.type}. Description: ${r.description || '(none)'}. Context tags: ${(r.tags || []).join(', ') || '(none)'}. Reply ONLY with JSON: {"name":"short meal name","items":[{"name":"item","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0}],"note":"one short note"}`;
+    const prompt = `Estimate the macronutrients and everyday micronutrients of one meal${b64 ? ' shown in the attached photo' : ''}. Meal type: ${r.type}. Description: ${r.description || '(none)'}. Context tags: ${(r.tags || []).join(', ') || '(none)'}. Reply ONLY with JSON: {"name":"short meal name","items":[{"name":"item","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"fiber":0,"sugar":0,"sodium":0,"satFat":0,"potassium":0}],"note":"one short note"}`;
     parts.push({ text: prompt });
     const raw = await geminiCall(parts, 2048, true);
     const parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
@@ -662,8 +689,10 @@ async function runEstimateOnReview(base64Img = null) {
     r.items = (parsed.items || []).map(i => ({
       name: i.name || 'Item', grams: Math.round(i.grams || 0), kcal: Math.round(i.kcal || 0),
       protein: Math.round(i.protein || 0), carbs: Math.round(i.carbs || 0), fat: Math.round(i.fat || 0),
+      fiber: Math.round(i.fiber || 0), sugar: Math.round(i.sugar || 0), sodium: Math.round(i.sodium || 0),
+      satFat: Math.round(i.satFat || 0), potassium: Math.round(i.potassium || 0),
     }));
-    if (!r.items.length) r.items = [{ name: r.name, grams: 0, kcal: 0, protein: 0, carbs: 0, fat: 0 }];
+    if (!r.items.length) r.items = [{ name: r.name, grams: 0, kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0, satFat: 0, potassium: 0 }];
     r.portion = 1;
   } catch (err) {
     r.error = err.message || 'Estimate failed.';
@@ -1024,17 +1053,17 @@ function renderToday() {
   };
   const rebBanner = (reb.overage > 0 && reb.rawTrim > 0)
     ? `<div class="between" style="margin-bottom:10px;padding:8px 12px;border-radius:12px;font-size:12px;background:${reb.skipped?'var(--soft)':'rgba(255,224,125,0.12)'};border:1px dashed ${reb.skipped?'var(--line)':'var(--c)'};">
-        <span style="font-weight:600;color:${reb.skipped?'var(--mute)':'var(--ink)'};">${reb.skipped?'Rebalance skipped for today':`Adjusted −${reb.rawTrim} kcal · smoothing yesterday over ${reb.days}d`}</span>
+        <span style="font-weight:600;color:${reb.skipped?'var(--mute)':'var(--ink)'};">${reb.skipped?'Rebalance skipped for today':`Adjusted −${reb.rawTrim} kcal · ${reb.days}d rolling balance`}</span>
         <button style="background:none;border:none;color:var(--c);font-family:inherit;font-weight:700;text-decoration:underline;cursor:pointer;" onclick="toggleRebalanceSkipPwa('${ui.day}')">${reb.skipped?'Re-apply':'Skip'}</button>
       </div>` : '';
-  const mChip = (l, v, c) => `<div style="background:var(--soft);border:1px solid ${c};border-radius:10px;padding:6px 8px;text-align:center;"><div style="font-size:9px;font-weight:700;color:${c};">${l}</div><div style="font-size:13px;font-weight:700;margin-top:1px;">${v}</div></div>`;
+  const mChip = (l, v, c, h) => `<div style="background:var(--soft);border:1px solid ${c};border-radius:10px;padding:6px 8px;text-align:center;"><div style="font-size:9px;font-weight:700;color:${c};">${l}</div><div style="font-size:13px;font-weight:700;margin-top:1px;">${v}</div><div style="font-size:9px;color:var(--mute);">${h}</div></div>`;
   const microsHtml = `<div class="card" style="margin-top:10px;padding:11px 13px;cursor:pointer;" onclick="ui.microsOpen=!ui.microsOpen;render();">
       <div class="between">
         <span style="font-size:13px;font-weight:700;">Micros (totals)</span>
         <span class="xs mute">${ui.microsOpen ? 'Hide ▴' : `${totals.fiber}g fiber · ${totals.sodium.toLocaleString()}mg Na ▾`}</span>
       </div>
-      ${ui.microsOpen ? `<div class="grid-3" style="margin-top:8px;">${mChip('FIBER', totals.fiber+'g', 'var(--p)')}${mChip('SUGAR', totals.sugar+'g', 'var(--c)')}${mChip('SAT FAT', totals.satFat+'g', 'var(--f)')}</div>
-        <div class="grid-2" style="margin-top:6px;">${mChip('SODIUM', totals.sodium.toLocaleString()+' mg', 'var(--f)')}${mChip('POTASSIUM', totals.potassium.toLocaleString()+' mg', 'var(--p)')}</div>` : ''}
+      ${ui.microsOpen ? `<div class="grid-3" style="margin-top:8px;">${mChip('FIBER', totals.fiber+'g', 'var(--p)', '~30g')}${mChip('SUGAR', totals.sugar+'g', 'var(--c)', '<36g')}${mChip('SAT FAT', totals.satFat+'g', 'var(--f)', '<20g')}</div>
+        <div class="grid-2" style="margin-top:6px;">${mChip('SODIUM', totals.sodium.toLocaleString()+' mg', 'var(--f)', '<2,300mg')}${mChip('POTASSIUM', totals.potassium.toLocaleString()+' mg', 'var(--p)', '~3,500mg')}</div>` : ''}
     </div>`;
   return `
     <div class="between" style="margin-bottom:8px;">
@@ -1216,13 +1245,13 @@ function renderTrends() {
         <div class="title" style="font-size:19px;margin-bottom:2px;">Micronutrients</div>
         <div class="xs mute" style="margin-bottom:8px;">${logged.length ? 'Average per logged day over this period.' : 'Log a few meals to see daily micro averages.'}</div>
         <div class="grid-3" style="text-align:center;margin-bottom:8px;">
-          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--p);">${mAvg('fiber')}g</div><div class="xs mute">Fiber</div></div>
-          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--c);">${mAvg('sugar')}g</div><div class="xs mute">Sugar</div></div>
-          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--f);">${mAvg('satFat')}g</div><div class="xs mute">Sat fat</div></div>
+          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--p);">${mAvg('fiber')}g</div><div class="xs mute">Fiber · ~30g</div></div>
+          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--c);">${mAvg('sugar')}g</div><div class="xs mute">Sugar · &lt;36g</div></div>
+          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--f);">${mAvg('satFat')}g</div><div class="xs mute">Sat fat · &lt;20g</div></div>
         </div>
         <div class="grid-2" style="text-align:center;">
-          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--f);">${mAvg('sodium').toLocaleString()} mg</div><div class="xs mute">Sodium</div></div>
-          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--p);">${mAvg('potassium').toLocaleString()} mg</div><div class="xs mute">Potassium</div></div>
+          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--f);">${mAvg('sodium').toLocaleString()} mg</div><div class="xs mute">Sodium · &lt;2,300mg</div></div>
+          <div class="card-soft" style="padding:8px;"><div class="title" style="font-size:18px;color:var(--p);">${mAvg('potassium').toLocaleString()} mg</div><div class="xs mute">Potassium · ~3,500mg</div></div>
         </div>
       </div>`;
     })()}`;
@@ -1653,6 +1682,21 @@ function renderOverlays() {
         const order = ['Breakfast','Lunch','Dinner','Snack'];
         const slots = [...new Set(mealsFor(shiftIso(ui.day, -1)).map(m => m.type))].sort((a,b) => (order.indexOf(a)+99)%100 - (order.indexOf(b)+99)%100);
         return slots.length ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;"><span class="xs mute" style="font-weight:700;">Repeat:</span>${slots.map(sl => `<button class="pill" style="padding:4px 10px;font-size:12px;" onclick="copyYesterdaySlot('${esc(sl)}')">${esc(sl)}</button>`).join('')}</div>` : '';
+      })()}
+      ${(() => {
+        const combos = db.combos || [];
+        const hasToday = mealsFor(ui.day).length > 0;
+        if (!combos.length && !hasToday) return '';
+        return `<div style="margin-top:10px;">
+          <div class="between" style="margin-bottom:6px;">
+            <span class="xs mute" style="font-weight:700;">Meal combos</span>
+            ${hasToday ? `<button style="background:none;border:none;color:var(--c);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;" onclick="saveComboFromTodayPwa()">+ Save combo</button>` : ''}
+          </div>
+          ${combos.map(cb => `<div class="between card-soft" style="padding:8px 10px;margin-bottom:6px;cursor:pointer;" onclick="logComboPwa(${cb.id})">
+            <div style="min-width:0;flex:1;"><div class="truncate" style="font-size:13px;font-weight:700;">${esc(cb.name)}</div><div class="xs mute">${cb.meals.length} meal${cb.meals.length===1?'':'s'} · ${cb.meals.reduce((s,m)=>s+(m.kcal||0),0)} kcal</div></div>
+            <button style="background:none;border:none;color:var(--mute);font-size:15px;padding:2px 6px;cursor:pointer;" onclick="event.stopPropagation();deleteComboPwa(${cb.id})">✕</button>
+          </div>`).join('')}
+        </div>`;
       })()}
       <button style="width:100%;margin-top:12px;background:none;border:none;color:var(--c);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;" onclick="openSheet('suggest')">Not sure? What should I eat?</button>
     </div></div>`;

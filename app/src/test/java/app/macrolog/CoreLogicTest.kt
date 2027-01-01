@@ -10,6 +10,7 @@ import app.macrolog.data.TrainingSource
 import app.macrolog.data.applyRebalanceToGoals
 import app.macrolog.data.calculateGoals
 import app.macrolog.data.computeRebalance
+import app.macrolog.data.computeRollingRebalance
 import app.macrolog.data.planFor
 import app.macrolog.ui.formatTime12h
 import org.junit.Assert.assertEquals
@@ -108,5 +109,18 @@ class CoreLogicTest {
         assertEquals(150, adj.protein)
         assertTrue(adj.carbs < base.carbs)
         assertTrue(adj.fat < base.fat)
+    }
+
+    @Test
+    fun computeRollingRebalance_carriesOverageAcrossWindow() {
+        val date = LocalDate.of(2027, 1, 1)
+        val s3 = AppSettings(rebalanceEnabled = true, rebalanceDays = 3)
+        // Day -1 and -2 on target, Day -3 had +450 over -> still trims 150 kcal/day!
+        val res = computeRollingRebalance(
+            s3, date, baseKcal = 2200,
+            priorDays = listOf(2200 to 2200, 2100 to 2200, 2650 to 2200),
+        )
+        assertEquals(450, res.overage)
+        assertEquals(150, res.trimKcal)
     }
 }

@@ -235,13 +235,13 @@ fun TrendsScreen(vm: MacroViewModel, onBack: () -> Unit, onOpenDay: (LocalDate) 
                 val avgPot = avg { byDate[it]!!.potassium.toDouble() }.roundToInt()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        StatTile("Fiber", "${avgFiber}g", "Daily avg", Modifier.weight(1f))
-                        StatTile("Sugar", "${avgSugar}g", "Daily avg", Modifier.weight(1f))
-                        StatTile("Sat fat", "${avgSat}g", "Daily avg", Modifier.weight(1f))
+                        StatTile("Fiber", "${avgFiber}g", "Ref ~30g", Modifier.weight(1f))
+                        StatTile("Sugar", "${avgSugar}g", "Ref <36g", Modifier.weight(1f))
+                        StatTile("Sat fat", "${avgSat}g", "Ref <20g", Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        StatTile("Sodium", "%,d mg".format(avgSodium), "Daily avg", Modifier.weight(1f))
-                        StatTile("Potassium", "%,d mg".format(avgPot), "Daily avg", Modifier.weight(1f))
+                        StatTile("Sodium", "%,d mg".format(avgSodium), "Ref <2,300mg", Modifier.weight(1f))
+                        StatTile("Potassium", "%,d mg".format(avgPot), "Ref ~3,500mg", Modifier.weight(1f))
                     }
                 }
             }

@@ -185,6 +185,14 @@
   - Shows a subtle dashed banner on **Today** with one-tap **Skip / Re-apply**.
 - Bumped `versionCode = 25`, `versionName = "1.4.0"` and PWA cache `chalkbites-pwa-v10`.
 
+## v1.5.0: Photo copy fix, Rolling Smart Rebalance, Micros hints, Meal Combos & PWA parity
+- **Fixed copied/repeated meal photo sharing (`MacroViewModel.kt`):** `copyYesterday()`, `copyYesterdaySlot()`, and `duplicateToToday()` now clone `photoPath` and `artPath` via `Photos.copy()` so deleting one copy never wipes the other meal's image.
+- **True 2–3 day rolling Smart Rebalance (`DayPlan.kt`, `MacroViewModel.kt`, `HomeScreen.kt`, `pwa/index.html`):** sums overages across the full prior `2–3` day window (`computeRollingRebalance`) so a surplus carries smoothly across the window with `-250/day` cap, `1,200 kcal` floor, and protein protected.
+- **Subtle daily reference hints on Micros (`HomeScreen.kt`, `TrendsScreen.kt`, `pwa/index.html`):** added muted reference hints (`~30g` fiber, `<36g` sugar, `<20g` sat fat, `<2,300mg` sodium, `~3,500mg` potassium).
+- **Saved Meal Combos (`Settings.kt`, `MacroViewModel.kt`, `HomeScreen.kt`, `pwa/index.html`):** save a named bundle of meals and log the entire combo in one tap (with Undo on Android) right from **+ Add a meal**. No Room DB migration needed (stored in DataStore).
+- **PWA photo-estimate Micros parity (`pwa/index.html`, `chalkbites-pwa-v11`):** updated `runEstimateOnReview()` to request and parse all 5 everyday micronutrients.
+- Bumped `versionCode = 26`, `versionName = "1.5.0"`.
+
 
 
 
