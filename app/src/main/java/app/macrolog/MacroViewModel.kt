@@ -61,7 +61,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-val MEAL_TYPES = listOf("Breakfast", "Lunch", "Dinner", "Snack")
+val MEAL_TYPES = listOf("Breakfast", "Lunch", "Dinner", "Snack", "Drink")
 val CONTEXT_TAGS = listOf("Homemade", "No added sugar", "Olive oil", "Half portion", "Restaurant meal")
 val PORTIONS = listOf(0.5, 1.0, 1.5, 2.0)
 private val HHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -911,7 +911,7 @@ class MacroViewModel(private val app: Application) : AndroidViewModel(app) {
     suspend fun loadYesterdaySlots(): List<String> {
         val targetDate = day.value
         val sourceMeals = dao.forDateOnce(targetDate.minusDays(1).toString())
-        val order = listOf("Breakfast", "Lunch", "Dinner", "Snack")
+        val order = listOf("Breakfast", "Lunch", "Dinner", "Snack", "Drink")
         return sourceMeals.map { it.type }.distinct().sortedBy { t -> order.indexOf(t).takeIf { it >= 0 } ?: 99 }
     }
 

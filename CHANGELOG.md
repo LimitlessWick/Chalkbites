@@ -193,6 +193,14 @@
 - **PWA photo-estimate Micros parity (`pwa/index.html`, `chalkbites-pwa-v11`):** updated `runEstimateOnReview()` to request and parse all 5 everyday micronutrients.
 - Bumped `versionCode = 26`, `versionName = "1.5.0"`.
 
+## v1.6.0: Dedicated Drinks section on Today
+- **Separate Drinks section (`MacroViewModel.kt`, `HealthSync.kt`, `LogMealScreen.kt`, `HomeScreen.kt`, `pwa/index.html`):**
+  - Added `"Drink"` to meal types (`Breakfast`, `Lunch`, `Dinner`, `Snack`, `Drink`) on both Android and iPhone PWA.
+  - Split logged items on **Today** into **Today's meals** (`type != "Drink"`) and a dedicated **Drinks** section right below (`type == "Drink"`) with frosted blur cards, swipe actions, `½×`/`1½×` scaling, and a summary header (`kcal · g P`).
+  - Added a quick **`+ Drink`** shortcut inside **+ Add a meal** and included `"Drink"` in **Repeat yesterday's** slot chips.
+  - Mapped `"Drink"` to `MealType.MEAL_TYPE_SNACK` in Health Connect sync.
+- Bumped `versionCode = 27`, `versionName = "1.6.0"` and PWA cache `chalkbites-pwa-v12`.
+
 
 
 

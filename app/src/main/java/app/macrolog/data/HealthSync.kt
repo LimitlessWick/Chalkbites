@@ -149,7 +149,7 @@ class HealthSync(private val context: Context) {
                 "Breakfast" -> MealType.MEAL_TYPE_BREAKFAST
                 "Lunch" -> MealType.MEAL_TYPE_LUNCH
                 "Dinner" -> MealType.MEAL_TYPE_DINNER
-                "Snack" -> MealType.MEAL_TYPE_SNACK
+                "Snack", "Drink" -> MealType.MEAL_TYPE_SNACK
                 else -> MealType.MEAL_TYPE_UNKNOWN
             },
             energy = Energy.kilocalories(m.kcal.toDouble()),

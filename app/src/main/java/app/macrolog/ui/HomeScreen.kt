@@ -134,6 +134,9 @@ fun HomeScreen(
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
     val totals = meals.totals()
+    val foodMeals = meals.filter { it.type != "Drink" }
+    val drinkMeals = meals.filter { it.type == "Drink" }
+    val drinkTotals = drinkMeals.totals()
     var quickAdd by remember { mutableStateOf(false) }
     var suggestOpen by remember { mutableStateOf(false) }
     var quickMacrosOpen by remember { mutableStateOf(false) }
@@ -390,7 +393,20 @@ fun HomeScreen(
                         fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink,
                         modifier = Modifier.weight(1f),
                     )
-                    if (meals.isNotEmpty()) Text("Tap to edit · swipe left to delete", fontSize = 13.sp, color = p.mute)
+                    if (foodMeals.isNotEmpty()) Text("Tap to edit · swipe left to delete", fontSize = 13.sp, color = p.mute)
+                }
+        }
+        val drinksHeader: @Composable () -> Unit = {
+                Row(Modifier.padding(start = 4.dp, top = 10.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        "Drinks",
+                        fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "${drinkTotals.kcal.toInt()} kcal · ${drinkTotals.protein.toInt()}g P",
+                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.mute,
+                    )
                 }
         }
         val emptyCard: @Composable () -> Unit = {
@@ -476,19 +492,36 @@ fun HomeScreen(
                     ) {
                         item { microsCard() }
                         item { gapChip() }
-                        item { mealsHeader() }
-                        if (meals.isEmpty()) item { emptyCard() }
-                        else items(meals, key = { it.id }) { meal ->
-                            SwipeMealRow(
-                                meal = meal,
-                                onOpen = { onEditMeal(meal) },
-                                onScale = { f -> scaleWithUndo(meal, f) },
-                                onCopy = {
-                                    if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    vm.duplicateToToday(meal)
-                                },
-                                onDelete = { remove(meal) },
-                            )
+                        if (foodMeals.isNotEmpty() || drinkMeals.isEmpty()) {
+                            item { mealsHeader() }
+                            if (meals.isEmpty()) item { emptyCard() }
+                            else items(foodMeals, key = { it.id }) { meal ->
+                                SwipeMealRow(
+                                    meal = meal,
+                                    onOpen = { onEditMeal(meal) },
+                                    onScale = { f -> scaleWithUndo(meal, f) },
+                                    onCopy = {
+                                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.duplicateToToday(meal)
+                                    },
+                                    onDelete = { remove(meal) },
+                                )
+                            }
+                        }
+                        if (drinkMeals.isNotEmpty()) {
+                            item { drinksHeader() }
+                            items(drinkMeals, key = { it.id }) { meal ->
+                                SwipeMealRow(
+                                    meal = meal,
+                                    onOpen = { onEditMeal(meal) },
+                                    onScale = { f -> scaleWithUndo(meal, f) },
+                                    onCopy = {
+                                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.duplicateToToday(meal)
+                                    },
+                                    onDelete = { remove(meal) },
+                                )
+                            }
                         }
                     }
                 }
@@ -508,19 +541,36 @@ fun HomeScreen(
                 item { summary() }
                 item { microsCard() }
                 item { gapChip() }
-                item { mealsHeader() }
-                if (meals.isEmpty()) item { emptyCard() }
-                else items(meals, key = { it.id }) { meal ->
-                    SwipeMealRow(
-                        meal = meal,
-                        onOpen = { onEditMeal(meal) },
-                        onScale = { f -> scaleWithUndo(meal, f) },
-                        onCopy = {
-                            if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            vm.duplicateToToday(meal)
-                        },
-                        onDelete = { remove(meal) },
-                    )
+                if (foodMeals.isNotEmpty() || drinkMeals.isEmpty()) {
+                    item { mealsHeader() }
+                    if (meals.isEmpty()) item { emptyCard() }
+                    else items(foodMeals, key = { it.id }) { meal ->
+                        SwipeMealRow(
+                            meal = meal,
+                            onOpen = { onEditMeal(meal) },
+                            onScale = { f -> scaleWithUndo(meal, f) },
+                            onCopy = {
+                                if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.duplicateToToday(meal)
+                            },
+                            onDelete = { remove(meal) },
+                        )
+                    }
+                }
+                if (drinkMeals.isNotEmpty()) {
+                    item { drinksHeader() }
+                    items(drinkMeals, key = { it.id }) { meal ->
+                        SwipeMealRow(
+                            meal = meal,
+                            onOpen = { onEditMeal(meal) },
+                            onScale = { f -> scaleWithUndo(meal, f) },
+                            onCopy = {
+                                if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.duplicateToToday(meal)
+                            },
+                            onDelete = { remove(meal) },
+                        )
+                    }
                 }
             }
         }
@@ -568,13 +618,19 @@ fun HomeScreen(
                         contentAlignment = Alignment.Center,
                     ) { Text("Describe it", fontWeight = FontWeight.SemiBold, color = p.ink) }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.soft)
+                            .clickable { addSheetOpen = false; onLogMode("drink") }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("+ Drink", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 13.sp) }
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.soft)
                             .clickable { addSheetOpen = false; quickMacrosOpen = true }
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("+ Quick macros", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 14.sp) }
+                    ) { Text("+ Quick macros", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 13.sp) }
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.soft)
                             .clickable {
@@ -592,7 +648,7 @@ fun HomeScreen(
                             }
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Copy yesterday", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 14.sp) }
+                    ) { Text("Copy yesterday", fontWeight = FontWeight.SemiBold, color = p.ink, fontSize = 13.sp) }
                 }
                 var yesterdaySlots by remember(addSheetOpen, day) { mutableStateOf<List<String>>(emptyList()) }
                 LaunchedEffect(addSheetOpen, day) {
@@ -605,7 +661,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("Repeat:", fontSize = 12.sp, color = p.mute, fontWeight = FontWeight.SemiBold)
-                        yesterdaySlots.take(4).forEach { slot ->
+                        yesterdaySlots.take(5).forEach { slot ->
                             Box(
                                 Modifier
                                     .clip(RoundedCornerShape(10.dp))

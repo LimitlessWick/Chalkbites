@@ -194,6 +194,7 @@ fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, startMode: String? = null
             when (startMode) {
                 "camera" -> takePhoto()
                 "scan" -> scanBarcode()
+                "drink" -> vm.mealType = "Drink"
             }
         }
     }
