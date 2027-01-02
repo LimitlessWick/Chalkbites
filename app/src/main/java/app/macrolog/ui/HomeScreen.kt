@@ -87,12 +87,16 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.macrolog.MacroViewModel
 import app.macrolog.QuickItem
+import androidx.compose.animation.animateContentSize
 import app.macrolog.data.Meal
+import app.macrolog.data.MealItem
 import app.macrolog.data.TrainingSource
 import app.macrolog.data.applyRebalanceToGoals
 import app.macrolog.totals
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -134,9 +138,15 @@ fun HomeScreen(
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
     val totals = meals.totals()
-    val foodMeals = meals.filter { it.type != "Drink" }
-    val drinkMeals = meals.filter { it.type == "Drink" }
-    val drinkTotals = drinkMeals.totals()
+    val slotOrder = listOf("Breakfast", "Lunch", "Dinner", "Snack", "Drink")
+    val groupedSections = remember(meals) {
+        val buckets = meals.groupBy { it.type }
+        val known = slotOrder.filter { buckets.containsKey(it) }.map { it to buckets.getValue(it) }
+        val other = buckets.filterKeys { it !in slotOrder }.toList()
+        known + other
+    }
+    val collapsedSlots = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    val expandedMeals = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
     var quickAdd by remember { mutableStateOf(false) }
     var suggestOpen by remember { mutableStateOf(false) }
     var quickMacrosOpen by remember { mutableStateOf(false) }
@@ -386,28 +396,63 @@ fun HomeScreen(
                     }
                 }
         }
-        val mealsHeader: @Composable () -> Unit = {
-                Row(Modifier.padding(start = 4.dp, top = 6.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        if (day == LocalDate.now()) "Today's meals" else "Meals · ${dayName(day)}",
-                        fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (foodMeals.isNotEmpty()) Text("Tap to edit · swipe left to delete", fontSize = 13.sp, color = p.mute)
-                }
+        val slotAccent: (String) -> Color = { slot ->
+            when (slot) {
+                "Breakfast" -> p.carbs
+                "Lunch" -> p.protein
+                "Dinner" -> p.fat
+                "Drink" -> p.ok
+                else -> p.mute
+            }
         }
-        val drinksHeader: @Composable () -> Unit = {
-                Row(Modifier.padding(start = 4.dp, top = 10.dp), verticalAlignment = Alignment.Bottom) {
+        val slotLabel: (String) -> String = { slot ->
+            if (slot == "Drink") "Drinks" else slot
+        }
+        val slotHeader: @Composable (String, List<Meal>) -> Unit = { slot, list ->
+            val st = list.totals()
+            val collapsed = collapsedSlots[slot] == true
+            val accent = slotAccent(slot)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable {
+                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        collapsedSlots[slot] = !collapsed
+                    }
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Dot(accent, 9.dp)
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        "Drinks",
+                        slotLabel(slot),
                         fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink,
-                        modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(7.dp))
                     Text(
-                        "${drinkTotals.kcal.toInt()} kcal · ${drinkTotals.protein.toInt()}g P",
+                        "${list.size}",
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.ink,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(p.soft)
+                            .padding(horizontal = 7.dp, vertical = 1.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "${st.kcal.toInt()} kcal · ${st.protein.toInt()}g P",
                         fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.mute,
                     )
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (collapsed) "▸" else "▾", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = accent)
                 }
+                Spacer(Modifier.height(4.dp))
+                HorizontalDivider(color = accent.copy(alpha = 0.45f), thickness = 1.5.dp)
+            }
         }
         val emptyCard: @Composable () -> Unit = {
                     SoftCard(padding = 26.dp) {
@@ -492,35 +537,31 @@ fun HomeScreen(
                     ) {
                         item { microsCard() }
                         item { gapChip() }
-                        if (foodMeals.isNotEmpty() || drinkMeals.isEmpty()) {
-                            item { mealsHeader() }
-                            if (meals.isEmpty()) item { emptyCard() }
-                            else items(foodMeals, key = { it.id }) { meal ->
-                                SwipeMealRow(
-                                    meal = meal,
-                                    onOpen = { onEditMeal(meal) },
-                                    onScale = { f -> scaleWithUndo(meal, f) },
-                                    onCopy = {
-                                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        vm.duplicateToToday(meal)
-                                    },
-                                    onDelete = { remove(meal) },
-                                )
-                            }
-                        }
-                        if (drinkMeals.isNotEmpty()) {
-                            item { drinksHeader() }
-                            items(drinkMeals, key = { it.id }) { meal ->
-                                SwipeMealRow(
-                                    meal = meal,
-                                    onOpen = { onEditMeal(meal) },
-                                    onScale = { f -> scaleWithUndo(meal, f) },
-                                    onCopy = {
-                                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        vm.duplicateToToday(meal)
-                                    },
-                                    onDelete = { remove(meal) },
-                                )
+                        if (meals.isEmpty()) {
+                            item { emptyCard() }
+                        } else {
+                            groupedSections.forEach { (slot, slotMeals) ->
+                                item(key = "hdr_$slot") { slotHeader(slot, slotMeals) }
+                                if (collapsedSlots[slot] != true) {
+                                    items(slotMeals, key = { it.id }) { meal ->
+                                        val isExp = expandedMeals[meal.id] == true
+                                        SwipeMealRow(
+                                            meal = meal,
+                                            expanded = isExp,
+                                            onToggleExpand = {
+                                                if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                expandedMeals[meal.id] = !isExp
+                                            },
+                                            onOpen = { onEditMeal(meal) },
+                                            onScale = { f -> scaleWithUndo(meal, f) },
+                                            onCopy = {
+                                                if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                vm.duplicateToToday(meal)
+                                            },
+                                            onDelete = { remove(meal) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -541,35 +582,31 @@ fun HomeScreen(
                 item { summary() }
                 item { microsCard() }
                 item { gapChip() }
-                if (foodMeals.isNotEmpty() || drinkMeals.isEmpty()) {
-                    item { mealsHeader() }
-                    if (meals.isEmpty()) item { emptyCard() }
-                    else items(foodMeals, key = { it.id }) { meal ->
-                        SwipeMealRow(
-                            meal = meal,
-                            onOpen = { onEditMeal(meal) },
-                            onScale = { f -> scaleWithUndo(meal, f) },
-                            onCopy = {
-                                if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                vm.duplicateToToday(meal)
-                            },
-                            onDelete = { remove(meal) },
-                        )
-                    }
-                }
-                if (drinkMeals.isNotEmpty()) {
-                    item { drinksHeader() }
-                    items(drinkMeals, key = { it.id }) { meal ->
-                        SwipeMealRow(
-                            meal = meal,
-                            onOpen = { onEditMeal(meal) },
-                            onScale = { f -> scaleWithUndo(meal, f) },
-                            onCopy = {
-                                if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                vm.duplicateToToday(meal)
-                            },
-                            onDelete = { remove(meal) },
-                        )
+                if (meals.isEmpty()) {
+                    item { emptyCard() }
+                } else {
+                    groupedSections.forEach { (slot, slotMeals) ->
+                        item(key = "hdr_$slot") { slotHeader(slot, slotMeals) }
+                        if (collapsedSlots[slot] != true) {
+                            items(slotMeals, key = { it.id }) { meal ->
+                                val isExp = expandedMeals[meal.id] == true
+                                SwipeMealRow(
+                                    meal = meal,
+                                    expanded = isExp,
+                                    onToggleExpand = {
+                                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        expandedMeals[meal.id] = !isExp
+                                    },
+                                    onOpen = { onEditMeal(meal) },
+                                    onScale = { f -> scaleWithUndo(meal, f) },
+                                    onCopy = {
+                                        if (settings.soundEffects) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.duplicateToToday(meal)
+                                    },
+                                    onDelete = { remove(meal) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1073,20 +1110,35 @@ fun Thumb(path: String?, name: String, sizeDp: Int, isArt: Boolean = path?.endsW
     }
 }
 
+private val mealItemsJson = Json { ignoreUnknownKeys = true }
+private val mealItemsSerializer = ListSerializer(MealItem.serializer())
+
 @Composable
 private fun MealRow(
     meal: Meal,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
     onOpen: () -> Unit,
     onScale: (Double) -> Unit,
 ) {
     val p = LocalPalette.current
-    SoftCard(modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen), padding = 12.dp) {
+    val items = remember(meal.itemsJson) {
+        runCatching { mealItemsJson.decodeFromString(mealItemsSerializer, meal.itemsJson) }.getOrDefault(emptyList())
+    }
+    val hasMicros = meal.fiber > 0 || meal.sugar > 0 || meal.satFat > 0 || meal.sodium > 0 || meal.potassium > 0
+    SoftCard(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onToggleExpand)
+            .animateContentSize(),
+        padding = 12.dp,
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Thumb(meal.artPath ?: meal.photoPath, meal.name, 58, isArt = meal.artPath != null)
+                Thumb(meal.artPath ?: meal.photoPath, meal.name, 54, isArt = meal.artPath != null)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("${meal.type} · ${formatTime12h(meal.time)}", fontSize = 12.sp, color = p.mute)
+                    Text(formatTime12h(meal.time), fontSize = 12.sp, color = p.mute)
                     Text(meal.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         MacroTag(p.protein, "${meal.protein}g P")
@@ -1094,22 +1146,117 @@ private fun MealRow(
                         MacroTag(p.fat, "${meal.fat}g F")
                     }
                 }
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 4.dp)) {
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 2.dp)) {
                     Text("${meal.kcal}", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = ChalkTitleFont, color = p.ink)
-                    Text("kcal", fontSize = 11.sp, color = p.mute)
+                    Text(if (expanded) "kcal ▴" else "kcal ▾", fontSize = 11.sp, color = p.mute)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "½×", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.ink,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
-                        .clickable { onScale(0.5) }.padding(horizontal = 9.dp, vertical = 3.dp),
-                )
-                Text(
-                    "1½×", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.ink,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
-                        .clickable { onScale(1.5) }.padding(horizontal = 9.dp, vertical = 3.dp),
-                )
+            if (expanded) {
+                HorizontalDivider(color = p.line, thickness = 1.dp)
+                if (meal.context.isNotBlank()) {
+                    Text("Tags: ${meal.context}", fontSize = 12.sp, color = p.mute)
+                }
+                if (meal.description.isNotBlank()) {
+                    Text(meal.description, fontSize = 13.sp, color = p.ink)
+                }
+                if (hasMicros) {
+                    val chips = buildList {
+                        if (meal.fiber > 0) add("Fiber ${meal.fiber}g")
+                        if (meal.sugar > 0) add("Sugar ${meal.sugar}g")
+                        if (meal.satFat > 0) add("Sat fat ${meal.satFat}g")
+                        if (meal.sodium > 0) add("Na ${meal.sodium}mg")
+                        if (meal.potassium > 0) add("K ${meal.potassium}mg")
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        chips.take(3).forEach { label ->
+                            Text(
+                                label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = p.ink,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(p.soft)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                    if (chips.size > 3) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            chips.drop(3).forEach { label ->
+                                Text(
+                                    label,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = p.ink,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(p.soft)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                if (items.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        items.forEach { it ->
+                            val gStr = if (it.grams > 0) " (${it.grams.roundToInt()}g)" else ""
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "• ${it.name}$gStr",
+                                    fontSize = 12.sp,
+                                    color = p.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    "${it.kcal.roundToInt()} kcal · ${it.protein.roundToInt()}P",
+                                    fontSize = 12.sp,
+                                    color = p.mute,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "½×", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.ink,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
+                                .clickable { onScale(0.5) }.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                        Text(
+                            "1½×", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.ink,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
+                                .clickable { onScale(1.5) }.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                    Text(
+                        "Edit",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = p.btnInk,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(p.btn)
+                            .clickable(onClick = onOpen)
+                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                    )
+                }
             }
         }
     }
@@ -1120,6 +1267,8 @@ private fun MealRow(
 @Composable
 private fun SwipeMealRow(
     meal: Meal,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
     onOpen: () -> Unit,
     onScale: (Double) -> Unit,
     onCopy: () -> Unit,
@@ -1188,7 +1337,7 @@ private fun SwipeMealRow(
                         ),
                     ),
             )
-            MealRow(meal, onOpen, onScale)
+            MealRow(meal, expanded, onToggleExpand, onOpen, onScale)
         }
     }
 }

@@ -211,6 +211,14 @@
 - **Fixed iPhone PWA frosted cards (`pwa/index.html`, `chalkbites-pwa-v13`):** replaced undefined `--panel` variable in meal/drink cards with `--tab`, aligned `--mute`/`--card` alphas with Android, and made the rebalance banner tint theme-aware.
 - Bumped `versionCode = 28`, `versionName = "1.6.1"`.
 
+## v1.7.0: Grouped meal sections & tap-to-expand cards (Android & PWA)
+- **Distinct meal slot sections (`HomeScreen.kt`, `pwa/index.html`):**
+  - Separated **Breakfast**, **Lunch**, **Dinner**, **Snack**, and **Drinks** into their own clear, collapsible sections on **Today**, each with an item count badge, subtotal (`kcal · g P`), dashed bottom divider, and collapse chevron (`▾`/`▸`).
+  - Only populated slots are shown (empty day displays the single empty card).
+- **Tap-to-expand meal & drink cards (`HomeScreen.kt`, `pwa/index.html`):**
+  - Tapping any meal or drink card expands it inline to reveal time & tags, notes/description, everyday **Micros** chips (`Fiber`, `Sugar`, `Sat fat`, `Sodium`, `Potassium`), the per-item breakdown (`grams`, `kcal`, `P/C/F`), and quick **`½×`**, **`1½×`**, and **`Edit`** buttons.
+- Bumped `versionCode = 29`, `versionName = "1.7.0"` and PWA cache `chalkbites-pwa-v14`.
+
 
 
 

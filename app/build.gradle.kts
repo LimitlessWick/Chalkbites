@@ -16,8 +16,8 @@ android {
         applicationId = "app.macrolog"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
-        versionName = "1.6.1"
+        versionCode = 29
+        versionName = "1.7.0"
     }
 
     // Release signing reads keystore.properties at the project root (never committed). Without it,

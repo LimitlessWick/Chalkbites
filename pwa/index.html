@@ -332,6 +332,7 @@ function applyTheme() {
   r.setProperty('--f', t.pink);
   r.setProperty('--btn', t.yellow);
   r.setProperty('--btn-ink', t.light ? '#ffffff' : t.board);
+  r.setProperty('--ok', t.light ? '#15803d' : '#8bc497');
   r.setProperty('--chip', `rgba(${t.rgb},0.14)`);
   r.setProperty('--ledge1', t.l1);
   r.setProperty('--ledge2', t.l2);
@@ -414,6 +415,8 @@ const ui = {
   suggestResults: [],
   suggestLoading: false,
   checkinLoading: false,
+  collapsedSlots: {},
+  expandedMeals: {},
 };
 
 function isTrainingDay(iso) {
@@ -1121,49 +1124,84 @@ function renderToday() {
     ${microsHtml}
     ${left > 60 ? `<button class="card between" style="width:100%;margin-top:10px;padding:11px 13px;cursor:pointer;border-color:var(--c);color:var(--c);font-family:inherit;font-size:13px;font-weight:700;" onclick="openSheet('suggest')"><span>Fill the gap: need ${lp}g P · ${left} kcal</span><span>Ideas ›</span></button>` : ''}
     ${(() => {
-      const foodMeals = meals.filter(m => m.type !== 'Drink');
-      const drinkMeals = meals.filter(m => m.type === 'Drink');
-      const drinkTotals = sumMeals(drinkMeals);
-      const cardHtml = m => `
+      if (meals.length === 0) {
+        return `<div class="card mute" style="text-align:center;padding:22px;margin-top:16px;">Nothing logged yet. Tap <strong>+</strong> to snap or add a meal.</div>`;
+      }
+      const order = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Drink'];
+      const slotMeta = {
+        Breakfast: { label: 'Breakfast', color: 'var(--c)' },
+        Lunch: { label: 'Lunch', color: 'var(--p)' },
+        Dinner: { label: 'Dinner', color: 'var(--f)' },
+        Snack: { label: 'Snack', color: 'var(--mute)' },
+        Drink: { label: 'Drinks', color: 'var(--ok)' },
+      };
+      const buckets = {};
+      meals.forEach(m => {
+        const k = m.type || 'Other';
+        if (!buckets[k]) buckets[k] = [];
+        buckets[k].push(m);
+      });
+      const keys = [...order.filter(k => buckets[k]), ...Object.keys(buckets).filter(k => !order.includes(k))];
+      const cardHtml = m => {
+        const exp = !!ui.expandedMeals[m.id];
+        const microChips = [];
+        if ((m.fiber || 0) > 0) microChips.push(`Fiber ${m.fiber}g`);
+        if ((m.sugar || 0) > 0) microChips.push(`Sugar ${m.sugar}g`);
+        if ((m.satFat || 0) > 0) microChips.push(`Sat fat ${m.satFat}g`);
+        if ((m.sodium || 0) > 0) microChips.push(`Na ${m.sodium}mg`);
+        if ((m.potassium || 0) > 0) microChips.push(`K ${m.potassium}mg`);
+        const itemsList = Array.isArray(m.items) ? m.items : [];
+        return `
           <div style="position:relative;border-radius:16px;overflow:hidden;">
             <div class="swipe-bg" style="position:absolute;inset:0;display:flex;align-items:center;padding:0 20px;font-weight:700;font-size:15px;color:var(--btn-ink);opacity:0;transition:opacity .15s ease;pointer-events:none;"></div>
-            <div class="card" style="position:relative;padding:10px;cursor:pointer;background:color-mix(in srgb,var(--tab) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,0.16);touch-action:pan-y;" ontouchstart="mealTouchStart(event,${m.id})" ontouchmove="mealTouchMove(event,this)" ontouchend="mealTouchEnd(event,this,${m.id})" onclick="if(!_swMoved) openEditReview(${m.id});">
+            <div class="card" style="position:relative;padding:11px;cursor:pointer;background:color-mix(in srgb,var(--tab) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,0.16);touch-action:pan-y;" ontouchstart="mealTouchStart(event,${m.id})" ontouchmove="mealTouchMove(event,this)" ontouchend="mealTouchEnd(event,this,${m.id})" onclick="if(!_swMoved){ui.expandedMeals[${m.id}]=!ui.expandedMeals[${m.id}];render();}">
               <div class="row">
                 <div class="thumb">${m.photoDataUrl && !db.settings.illustrate ? `<img src="${m.photoDataUrl}"/>` : (m.artSvg ? m.artSvg : (m.photoDataUrl ? `<img src="${m.photoDataUrl}"/>` : (m.type === 'Drink' ? '🥤' : '🍽')))}</div>
                 <div style="flex:1;min-width:0;">
+                  <div class="xs mute">${format12h(m.time)}</div>
                   <div class="truncate" style="font-size:17px;font-weight:700;">${esc(m.name)}</div>
-                  <div class="xs mute">${esc(m.type)} · ${format12h(m.time)} · <span style="color:var(--p);">${m.protein}P</span> <span style="color:var(--c);">${m.carbs}C</span> <span style="color:var(--f);">${m.fat}F</span></div>
+                  <div class="xs mute"><span style="color:var(--p);">${m.protein}g P</span> · <span style="color:var(--c);">${m.carbs}g C</span> · <span style="color:var(--f);">${m.fat}g F</span></div>
                 </div>
                 <div style="text-align:right;flex-shrink:0;">
                   <div class="title" style="font-size:20px;line-height:1;">${m.kcal}</div>
-                  <div class="xs mute">kcal</div>
+                  <div class="xs mute">${exp ? 'kcal ▴' : 'kcal ▾'}</div>
                 </div>
               </div>
-              <div style="display:flex;gap:6px;margin-top:8px;">
-                <button class="pill" style="padding:2px 9px;font-size:11px;border:none;background:var(--soft);" onclick="event.stopPropagation();scaleMealById(${m.id},0.5);">½×</button>
-                <button class="pill" style="padding:2px 9px;font-size:11px;border:none;background:var(--soft);" onclick="event.stopPropagation();scaleMealById(${m.id},1.5);">1½×</button>
-              </div>
+              ${exp ? `
+                <div style="border-top:1px dashed var(--line);margin-top:9px;padding-top:9px;display:flex;flex-direction:column;gap:7px;">
+                  ${(m.tags && m.tags.length) ? `<div class="xs mute">Tags: ${esc(m.tags.join(', '))}</div>` : ''}
+                  ${m.description ? `<div class="xs" style="color:var(--ink);">${esc(m.description)}</div>` : ''}
+                  ${microChips.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${microChips.map(c => `<span style="font-size:11px;font-weight:700;background:var(--soft);border-radius:7px;padding:2px 7px;">${c}</span>`).join('')}</div>` : ''}
+                  ${itemsList.length ? `<div style="display:flex;flex-direction:column;gap:3px;">${itemsList.map(it => `<div class="between xs"><span>• ${esc(it.name || 'Item')}${it.grams ? ` (${Math.round(it.grams)}g)` : ''}</span><span class="mute">${Math.round(it.kcal || 0)} kcal · ${Math.round(it.protein || 0)}P</span></div>`).join('')}</div>` : ''}
+                  <div class="between" style="margin-top:2px;">
+                    <div style="display:flex;gap:6px;">
+                      <button class="pill" style="padding:4px 10px;font-size:12px;border:none;background:var(--soft);" onclick="event.stopPropagation();scaleMealById(${m.id},0.5);">½×</button>
+                      <button class="pill" style="padding:4px 10px;font-size:12px;border:none;background:var(--soft);" onclick="event.stopPropagation();scaleMealById(${m.id},1.5);">1½×</button>
+                    </div>
+                    <button class="btn" style="padding:5px 14px;font-size:12px;border-radius:8px;" onclick="event.stopPropagation();openEditReview(${m.id});">Edit</button>
+                  </div>
+                </div>` : ''}
             </div>
           </div>`;
-      const mealsBlock = (foodMeals.length > 0 || drinkMeals.length === 0) ? `
-        <div class="between" style="margin:18px 2px 8px;">
-          <span class="title" style="font-size:21px;">Meals</span>
-          <span class="xs mute">Swipe to copy or delete</span>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          ${meals.length === 0
-            ? `<div class="card mute" style="text-align:center;padding:22px;">Nothing logged yet. Tap <strong>+</strong> to snap or add a meal.</div>`
-            : foodMeals.map(cardHtml).join('')}
-        </div>` : '';
-      const drinksBlock = drinkMeals.length > 0 ? `
-        <div class="between" style="margin:18px 2px 8px;">
-          <span class="title" style="font-size:21px;">Drinks</span>
-          <span class="xs mute" style="font-weight:700;">${drinkTotals.kcal} kcal · ${drinkTotals.protein}g P</span>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          ${drinkMeals.map(cardHtml).join('')}
-        </div>` : '';
-      return mealsBlock + drinksBlock;
+      };
+      return keys.map(k => {
+        const list = buckets[k];
+        const st = sumMeals(list);
+        const meta = slotMeta[k] || { label: k, color: 'var(--mute)' };
+        const collapsed = !!ui.collapsedSlots[k];
+        return `
+          <div style="margin-top:18px;">
+            <div onclick="ui.collapsedSlots['${esc(k)}']=!ui.collapsedSlots['${esc(k)}'];render();" style="display:flex;align-items:center;gap:8px;padding:4px 2px 6px;border-bottom:1.5px solid color-mix(in srgb, ${meta.color} 45%, transparent);cursor:pointer;">
+              <span style="width:9px;height:9px;border-radius:50%;background:${meta.color};flex-shrink:0;"></span>
+              <span class="title" style="font-size:21px;line-height:1;">${esc(meta.label)}</span>
+              <span style="font-size:11px;font-weight:700;background:var(--soft);border-radius:999px;padding:1px 7px;">${list.length}</span>
+              <span style="flex:1;"></span>
+              <span class="xs mute" style="font-weight:700;">${st.kcal} kcal · ${st.protein}g P</span>
+              <span style="color:${meta.color};font-weight:700;font-size:14px;">${collapsed ? '▸' : '▾'}</span>
+            </div>
+            ${collapsed ? '' : `<div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">${list.map(cardHtml).join('')}</div>`}
+          </div>`;
+      }).join('');
     })()}`;
 }
 
