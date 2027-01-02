@@ -26,11 +26,11 @@
     }
     :root {
       --bg: #0b2316;
-      --card: rgba(8, 14, 12, 0.42);
+      --card: rgba(8, 14, 12, 0.48);
       --soft: rgba(243, 244, 239, 0.11);
       --tab: #081810;
       --ink: #f3f4ef;
-      --mute: rgba(243, 244, 239, 0.68);
+      --mute: rgba(243, 244, 239, 0.74);
       --line: rgba(243, 244, 239, 0.28);
       --line-soft: rgba(243, 244, 239, 0.18);
       --p: #90cdf4;
@@ -321,10 +321,10 @@ function applyTheme() {
   const oled = !!s.oledBlack && !t.light;
   r.setProperty('--bg', oled ? '#000000' : t.board);
   r.setProperty('--tab', oled ? '#050505' : t.panel);
-  r.setProperty('--card', t.light ? 'rgba(255,255,255,0.66)' : 'rgba(8,14,12,0.42)');
+  r.setProperty('--card', t.light ? 'rgba(255,255,255,0.72)' : 'rgba(8,14,12,0.48)');
   r.setProperty('--soft', `rgba(${t.rgb},${t.light ? 0.08 : 0.11})`);
   r.setProperty('--ink', t.chalk);
-  r.setProperty('--mute', `rgba(${t.rgb},${t.light ? 0.66 : 0.68})`);
+  r.setProperty('--mute', `rgba(${t.rgb},${t.light ? 0.78 : 0.74})`);
   r.setProperty('--line', `rgba(${t.rgb},${t.light ? 0.30 : 0.28})`);
   r.setProperty('--line-soft', `rgba(${t.rgb},0.18)`);
   r.setProperty('--p', t.blue);
@@ -1052,7 +1052,7 @@ function renderToday() {
     </div>`;
   };
   const rebBanner = (reb.overage > 0 && reb.rawTrim > 0)
-    ? `<div class="between" style="margin-bottom:10px;padding:8px 12px;border-radius:12px;font-size:12px;background:${reb.skipped?'var(--soft)':'rgba(255,224,125,0.12)'};border:1px dashed ${reb.skipped?'var(--line)':'var(--c)'};">
+    ? `<div class="between" style="margin-bottom:10px;padding:8px 12px;border-radius:12px;font-size:12px;background:${reb.skipped?'var(--soft)':'color-mix(in srgb,var(--c) 14%,transparent)'};border:1px dashed ${reb.skipped?'var(--line)':'var(--c)'};">
         <span style="font-weight:600;color:${reb.skipped?'var(--mute)':'var(--ink)'};">${reb.skipped?'Rebalance skipped for today':`Adjusted −${reb.rawTrim} kcal · ${reb.days}d rolling balance`}</span>
         <button style="background:none;border:none;color:var(--c);font-family:inherit;font-weight:700;text-decoration:underline;cursor:pointer;" onclick="toggleRebalanceSkipPwa('${ui.day}')">${reb.skipped?'Re-apply':'Skip'}</button>
       </div>` : '';
@@ -1127,7 +1127,7 @@ function renderToday() {
       const cardHtml = m => `
           <div style="position:relative;border-radius:16px;overflow:hidden;">
             <div class="swipe-bg" style="position:absolute;inset:0;display:flex;align-items:center;padding:0 20px;font-weight:700;font-size:15px;color:var(--btn-ink);opacity:0;transition:opacity .15s ease;pointer-events:none;"></div>
-            <div class="card" style="position:relative;padding:10px;cursor:pointer;background:color-mix(in srgb,var(--panel) 78%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,0.14);box-shadow:0 6px 20px rgba(0,0,0,0.16);touch-action:pan-y;" ontouchstart="mealTouchStart(event,${m.id})" ontouchmove="mealTouchMove(event,this)" ontouchend="mealTouchEnd(event,this,${m.id})" onclick="if(!_swMoved) openEditReview(${m.id});">
+            <div class="card" style="position:relative;padding:10px;cursor:pointer;background:color-mix(in srgb,var(--tab) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,0.16);touch-action:pan-y;" ontouchstart="mealTouchStart(event,${m.id})" ontouchmove="mealTouchMove(event,this)" ontouchend="mealTouchEnd(event,this,${m.id})" onclick="if(!_swMoved) openEditReview(${m.id});">
               <div class="row">
                 <div class="thumb">${m.photoDataUrl && !db.settings.illustrate ? `<img src="${m.photoDataUrl}"/>` : (m.artSvg ? m.artSvg : (m.photoDataUrl ? `<img src="${m.photoDataUrl}"/>` : (m.type === 'Drink' ? '🥤' : '🍽')))}</div>
                 <div style="flex:1;min-width:0;">

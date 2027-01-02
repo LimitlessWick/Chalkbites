@@ -1,4 +1,4 @@
-const CACHE = 'chalkbites-pwa-v12';
+const CACHE = 'chalkbites-pwa-v13';
 const ASSETS = [
   './',
   './index.html',

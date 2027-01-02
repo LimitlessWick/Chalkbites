@@ -179,14 +179,14 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 if (editingTraining) {
                     GoalField("Calories (kcal)", tKcal) { tKcal = it }
-                    GoalField("Protein (g)", tProtein, ProteinColor) { tProtein = it }
-                    GoalField("Carbs (g)", tCarbs, CarbsColor) { tCarbs = it }
-                    GoalField("Fat (g)", tFat, FatColor) { tFat = it }
+                    GoalField("Protein (g)", tProtein, p.protein) { tProtein = it }
+                    GoalField("Carbs (g)", tCarbs, p.carbs) { tCarbs = it }
+                    GoalField("Fat (g)", tFat, p.fat) { tFat = it }
                 } else {
                     GoalField("Calories (kcal)", kcal) { kcal = it }
-                    GoalField("Protein (g)", protein, ProteinColor) { protein = it }
-                    GoalField("Carbs (g)", carbs, CarbsColor) { carbs = it }
-                    GoalField("Fat (g)", fat, FatColor) { fat = it }
+                    GoalField("Protein (g)", protein, p.protein) { protein = it }
+                    GoalField("Carbs (g)", carbs, p.carbs) { carbs = it }
+                    GoalField("Fat (g)", fat, p.fat) { fat = it }
                 }
                 Spacer(Modifier.height(4.dp))
                 GhostButton("Calculate my goals") { calculator = true }
@@ -315,7 +315,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
             SoftCard {
                 CardTitle("Backup")
                 if (s.lastBackupDate.isNotBlank()) {
-                    Text("Last backed up ${s.lastBackupDate}", fontSize = 14.sp, color = CarbsColor, modifier = Modifier.padding(bottom = 4.dp))
+                    Text("Last backed up ${s.lastBackupDate}", fontSize = 14.sp, color = p.carbs, modifier = Modifier.padding(bottom = 4.dp))
                 }
                 Text(
                     "Save every meal, favorite, drawing and setting to a file (Drive, Downloads, anywhere), and restore it on a new phone. Photos and your API key aren't included.",
@@ -339,9 +339,9 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                             status,
                             fontSize = 13.sp,
                             color = when (vm.geminiTestOk) {
-                                true -> Color(0xFF8BC497)
-                                false -> FatColor
-                                null -> CarbsColor
+                                true -> p.ok
+                                false -> p.fat
+                                null -> p.carbs
                             },
                             maxLines = 2,
                         )
@@ -403,17 +403,17 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                         }
                     }
                     app.macrolog.data.UpdateState.Checking -> {
-                        Text("Checking GitHub Releases…", fontSize = 14.sp, color = CarbsColor)
+                        Text("Checking GitHub Releases…", fontSize = 14.sp, color = p.carbs)
                     }
                     is app.macrolog.data.UpdateState.UpToDate -> {
-                        Text("You're up to date (v${st.currentVersion}).", fontSize = 14.sp, color = Color(0xFF8BC497), modifier = Modifier.padding(bottom = 6.dp))
+                        Text("You're up to date (v${st.currentVersion}).", fontSize = 14.sp, color = p.ok, modifier = Modifier.padding(bottom = 6.dp))
                         GhostButton("Check again") {
                             updateState = app.macrolog.data.UpdateState.Checking
                             scope.launch { updateState = app.macrolog.data.AppUpdater.checkForUpdate(ctx) }
                         }
                     }
                     is app.macrolog.data.UpdateState.Available -> {
-                        Text("Update available: v${st.release.version}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = CarbsColor)
+                        Text("Update available: v${st.release.version}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.carbs)
                         if (st.release.notes.isNotBlank()) {
                             Text(st.release.notes.take(240), fontSize = 13.sp, color = p.mute, modifier = Modifier.padding(vertical = 4.dp))
                         }
@@ -435,7 +435,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                         }
                     }
                     is app.macrolog.data.UpdateState.Downloading -> {
-                        Text("Downloading v${st.release.version}… ${st.progress}%", fontSize = 14.sp, color = CarbsColor)
+                        Text("Downloading v${st.release.version}… ${st.progress}%", fontSize = 14.sp, color = p.carbs)
                     }
                     is app.macrolog.data.UpdateState.Ready -> {
                         PrimaryButton("Install v${st.release.version}") {
@@ -444,7 +444,7 @@ fun SettingsScreen(vm: MacroViewModel, onBack: () -> Unit) {
                         }
                     }
                     is app.macrolog.data.UpdateState.Error -> {
-                        Text(st.message, fontSize = 13.sp, color = FatColor, modifier = Modifier.padding(bottom = 6.dp))
+                        Text(st.message, fontSize = 13.sp, color = p.fat, modifier = Modifier.padding(bottom = 6.dp))
                         GhostButton("Try again") {
                             updateState = app.macrolog.data.UpdateState.Checking
                             scope.launch { updateState = app.macrolog.data.AppUpdater.checkForUpdate(ctx) }

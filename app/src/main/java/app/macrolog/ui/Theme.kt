@@ -84,6 +84,8 @@ data class Palette(
     val protein: Color,
     val carbs: Color,
     val fat: Color,
+    val ok: Color,
+    val danger: Color,
     val ledge1: Color,
     val ledge2: Color,
     val glow1: Color,
@@ -96,11 +98,13 @@ fun paletteFor(spec: ChalkThemeSpec, oledBlack: Boolean = false): Palette {
     val useOled = oledBlack && !spec.isLight
     val bg = if (useOled) Color.Black else spec.board
     val panel = if (useOled) Color(0xFF050505) else spec.panel
-    val card = if (spec.isLight) Color.White.copy(alpha = 0.68f) else Color(0xFF080E0C).copy(alpha = 0.42f)
+    val card = if (spec.isLight) Color.White.copy(alpha = 0.72f) else Color(0xFF080E0C).copy(alpha = 0.48f)
     val line = spec.chalk.copy(alpha = if (spec.isLight) 0.30f else 0.28f)
     val soft = spec.chalk.copy(alpha = if (spec.isLight) 0.08f else 0.11f)
-    val mute = spec.chalk.copy(alpha = if (spec.isLight) 0.66f else 0.68f)
+    val mute = spec.chalk.copy(alpha = if (spec.isLight) 0.78f else 0.74f)
     val btnInk = if (spec.isLight) Color.White else spec.board
+    val ok = if (spec.isLight) Color(0xFF15803D) else Color(0xFF8BC497)
+    val danger = if (spec.isLight) Color(0xFFB91C1C) else Color(0xFFFF7A70)
     return Palette(
         bg = bg,
         card = card,
@@ -118,6 +122,8 @@ fun paletteFor(spec: ChalkThemeSpec, oledBlack: Boolean = false): Palette {
         protein = spec.blue,
         carbs = spec.yellow,
         fat = spec.pink,
+        ok = ok,
+        danger = danger,
         ledge1 = spec.ledge1,
         ledge2 = spec.ledge2,
         glow1 = spec.glow1,

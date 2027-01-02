@@ -137,7 +137,7 @@ fun TrendsScreen(vm: MacroViewModel, onBack: () -> Unit, onOpenDay: (LocalDate) 
                         "Active calories burned: ${burned.roundToInt()} kcal" +
                             if (todayPlan.bonusKcal > 0) " · +${todayPlan.bonusKcal} added to goal" else "",
                         fontSize = 14.sp,
-                        color = CarbsColor,
+                        color = p.carbs,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -286,7 +286,7 @@ private fun CheckInCard(vm: MacroViewModel) {
     val st = vm.checkin
     SoftCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.AutoAwesome, null, tint = CarbsColor, modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.AutoAwesome, null, tint = p.carbs, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text("Weekly check-in", fontFamily = ChalkTitleFont, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = p.ink, modifier = Modifier.weight(1f))
             if (st is CheckInState.Ready && st.checkIn.date.isNotBlank()) {
@@ -304,17 +304,17 @@ private fun CheckInCard(vm: MacroViewModel) {
                 CircularProgressIndicator(Modifier.size(20.dp), color = p.ink, strokeWidth = 2.5.dp)
                 Spacer(Modifier.width(12.dp)); Text("Looking over your week…", color = p.mute)
             }
-            is CheckInState.Error -> Text(st.message, color = FatColor)
+            is CheckInState.Error -> Text(st.message, color = p.fat)
             is CheckInState.Ready -> {
                 val c = st.checkIn
                 Text(c.headline, fontSize = 19.sp, color = p.ink)
                 if (c.wins.isNotEmpty()) {
                     Text("Went well", fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
-                    c.wins.forEach { CheckLine("✓", ProteinColor, it) }
+                    c.wins.forEach { CheckLine("✓", p.protein, it) }
                 }
                 if (c.focus.isNotEmpty()) {
                     Text("Next week", fontSize = 14.sp, color = p.mute, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
-                    c.focus.forEach { CheckLine("→", CarbsColor, it) }
+                    c.focus.forEach { CheckLine("→", p.carbs, it) }
                 }
                 val rest = c.rest
                 val training = c.training
@@ -330,7 +330,7 @@ private fun CheckInCard(vm: MacroViewModel) {
                             Text("Training day: ${"%,d".format(training.kcal)} kcal · ${training.protein}P · ${training.carbs}C · ${training.fat}F", color = p.ink, fontSize = 15.sp)
                         }
                         Text("Changes are kept within 10% of your current goals and never under 1,200 kcal.", fontSize = 13.sp, color = p.mute)
-                        if (st.applied) Text("Saved as your goals.", color = ProteinColor)
+                        if (st.applied) Text("Saved as your goals.", color = p.protein)
                         else PrimaryButton("Use these goals") { vm.applyCheckInGoals() }
                     }
                 }
@@ -386,16 +386,16 @@ private fun CalorieChart(days: List<LocalDate>, values: List<Int>, goals: List<I
             val over = g > 0 && values[i] > g * 1.1f
             if (values[i] > 0) {
                 drawRoundRect(
-                    color = if (over) FatColor else p.ink.copy(alpha = 0.88f),
+                    color = if (over) p.fat else p.ink.copy(alpha = 0.88f),
                     topLeft = Offset(x, size.height - h),
                     size = Size(barW, h),
                     cornerRadius = CornerRadius(barW / 5, barW / 5),
                 )
             }
-            if (training[i]) drawCircle(ProteinColor, radius = 2.5.dp.toPx(), center = Offset(i * slot + slot / 2, size.height - 6.dp.toPx() - h))
+            if (training[i]) drawCircle(p.protein, radius = 2.5.dp.toPx(), center = Offset(i * slot + slot / 2, size.height - 6.dp.toPx() - h))
             val gy = size.height - g / top * size.height
             drawLine(
-                CarbsColor, Offset(x - slot * 0.08f, gy), Offset(x + barW + slot * 0.08f, gy), 2.5.dp.toPx(),
+                p.carbs, Offset(x - slot * 0.08f, gy), Offset(x + barW + slot * 0.08f, gy), 2.5.dp.toPx(),
                 cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f)),
             )
         }
@@ -413,11 +413,11 @@ private fun CalorieChart(days: List<LocalDate>, values: List<Int>, goals: List<I
         }
     }
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Dot(ProteinColor, 7.dp); Text("training day", fontSize = 13.sp, color = p.mute)
+        Dot(p.protein, 7.dp); Text("training day", fontSize = 13.sp, color = p.mute)
         Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(width = 14.dp, height = 3.dp).background(CarbsColor)); Text("goal", fontSize = 13.sp, color = p.mute)
+        Box(Modifier.size(width = 14.dp, height = 3.dp).background(p.carbs)); Text("goal", fontSize = 13.sp, color = p.mute)
         Spacer(Modifier.width(8.dp))
-        Dot(FatColor, 7.dp); Text("over by 10%+", fontSize = 13.sp, color = p.mute)
+        Dot(p.fat, 7.dp); Text("over by 10%+", fontSize = 13.sp, color = p.mute)
     }
 }
 

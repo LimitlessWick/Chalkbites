@@ -463,7 +463,7 @@ fun HomeScreen(
                                 vm.geminiStatus ?: if (settings.apiKey.isBlank()) "Add key in Me" else "Ready",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (vm.geminiTestOk == true) Color(0xFF8BC497) else if (vm.geminiTestOk == false) p.fat else p.carbs,
+                                color = if (vm.geminiTestOk == true) p.ok else if (vm.geminiTestOk == false) p.fat else p.carbs,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -751,7 +751,7 @@ fun HomeScreen(
                     Modifier.fillMaxWidth().clickable { addSheetOpen = false; suggestOpen = true }.padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Not sure? What should I eat?", color = CarbsColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text("Not sure? What should I eat?", color = p.carbs, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 }
                 Spacer(Modifier.height(10.dp))
             }
@@ -984,7 +984,7 @@ private fun SuggestSheet(vm: MacroViewModel, onLog: (Suggestion) -> Unit) {
                     Spacer(Modifier.width(12.dp)); Text("Thinking…", color = p.mute)
                 }
             }
-            is SuggestState.Error -> item { Text(state.message, color = FatColor) }
+            is SuggestState.Error -> item { Text(state.message, color = p.fat) }
             is SuggestState.Ready -> {
                 item {
                     val l = state.left
@@ -1041,7 +1041,7 @@ private fun QuickRow(q: QuickItem, subtitle: String, onClick: () -> Unit, onDele
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (q.favorite != null) { Icon(Icons.Filled.Star, null, tint = CarbsColor, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
+                if (q.favorite != null) { Icon(Icons.Filled.Star, null, tint = p.carbs, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
                 Text(q.name, fontSize = 17.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text("$subtitle · ${q.protein}g P · ${q.carbs}g C · ${q.fat}g F", fontSize = 13.sp, color = p.mute, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1101,12 +1101,12 @@ private fun MealRow(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "½×", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.ink,
+                    "½×", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.ink,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
                         .clickable { onScale(0.5) }.padding(horizontal = 9.dp, vertical = 3.dp),
                 )
                 Text(
-                    "1½×", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.ink,
+                    "1½×", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.ink,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.soft)
                         .clickable { onScale(1.5) }.padding(horizontal = 9.dp, vertical = 3.dp),
                 )
@@ -1212,9 +1212,9 @@ private fun MicroChip(label: String, value: String, color: Color, hint: String =
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
+        Text(label.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color)
         Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.ink)
-        if (hint.isNotBlank()) Text(hint, fontSize = 10.sp, color = p.mute)
+        if (hint.isNotBlank()) Text(hint, fontSize = 11.sp, color = p.mute)
     }
 }
 

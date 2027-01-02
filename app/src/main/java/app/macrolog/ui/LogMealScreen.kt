@@ -214,7 +214,7 @@ fun LogMealScreen(vm: MacroViewModel, mealNumber: Int, startMode: String? = null
                     Icon(
                         if (vm.saveFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                         if (vm.saveFavorite) "Saved to favorites" else "Save to favorites",
-                        tint = if (vm.saveFavorite) CarbsColor else p.mute,
+                        tint = if (vm.saveFavorite) p.carbs else p.mute,
                     )
                 }
                 Box(
@@ -503,12 +503,12 @@ private fun EstimateCard(vm: MacroViewModel, state: EstimateState.Ready, onScan:
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TotalTile("Calories", "${t.kcal.roundToInt()}", p.ink, Modifier.weight(1f))
-            TotalTile("Protein", "${t.protein.roundToInt()} g", ProteinColor, Modifier.weight(1f))
+            TotalTile("Protein", "${t.protein.roundToInt()} g", p.protein, Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TotalTile("Carbs", "${t.carbs.roundToInt()} g", CarbsColor, Modifier.weight(1f))
-            TotalTile("Fat", "${t.fat.roundToInt()} g", FatColor, Modifier.weight(1f))
+            TotalTile("Carbs", "${t.carbs.roundToInt()} g", p.carbs, Modifier.weight(1f))
+            TotalTile("Fat", "${t.fat.roundToInt()} g", p.fat, Modifier.weight(1f))
         }
 
         var itemsExpanded by rememberSaveable(vm.editing?.id) { mutableStateOf(vm.editing != null) }
@@ -522,7 +522,7 @@ private fun EstimateCard(vm: MacroViewModel, state: EstimateState.Ready, onScan:
                 color = p.ink,
                 modifier = Modifier.weight(1f),
             )
-            Text(if (itemsExpanded) "Hide" else "Edit", fontSize = 13.sp, color = CarbsColor)
+            Text(if (itemsExpanded) "Hide" else "Edit", fontSize = 13.sp, color = p.carbs)
         }
         if (itemsExpanded) {
         vm.items.forEachIndexed { i, item ->
@@ -585,7 +585,7 @@ private fun EstimateCard(vm: MacroViewModel, state: EstimateState.Ready, onScan:
             Box(
                 Modifier
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (tweakInput.isNotBlank() && !vm.tweaking) CarbsColor else p.soft)
+                    .background(if (tweakInput.isNotBlank() && !vm.tweaking) p.carbs else p.soft)
                     .clickable(enabled = tweakInput.isNotBlank() && !vm.tweaking) {
                         vm.tweakCurrentMeal(tweakInput) { tweakInput = "" }
                     }
@@ -601,7 +601,7 @@ private fun EstimateCard(vm: MacroViewModel, state: EstimateState.Ready, onScan:
             }
         }
         vm.tweakError?.let { err ->
-            Text(err, color = FatColor, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(err, color = p.fat, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         }
         Spacer(Modifier.height(12.dp))
 

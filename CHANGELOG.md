@@ -201,6 +201,16 @@
   - Mapped `"Drink"` to `MealType.MEAL_TYPE_SNACK` in Health Connect sync.
 - Bumped `versionCode = 27`, `versionName = "1.6.0"` and PWA cache `chalkbites-pwa-v12`.
 
+## v1.6.1: Contrast & readability overhaul (Android & PWA)
+- **Theme contrast tokens (`Theme.kt`, `Components.kt`):**
+  - Raised `mute` alpha (`0.66 → 0.78` on light themes, `0.68 → 0.74` on dark themes) so **Kraft** passes WCAG AA (`≥ 4.5:1`) everywhere.
+  - Raised card backing alpha slightly (`0.68 → 0.72` light, `0.42 → 0.48` dark) for crisper frosted cards over glowing backgrounds.
+  - Added theme-aware `Palette.ok` and `Palette.danger` so status text and "over" calorie indicators stay high-contrast on both light and dark themes.
+- **Removed hardcoded default macro colors across Android UI (`HomeScreen.kt`, `LogMealScreen.kt`, `SettingsScreen.kt`, `TrendsScreen.kt`, `OnboardingScreen.kt`, `GoalCalculatorDialog.kt`):** switched `ProteinColor` / `CarbsColor` / `FatColor` / `DangerColor` / `#8BC497` to `p.protein` / `p.carbs` / `p.fat` / `p.danger` / `p.ok` so **Whiteboard**, **Kraft**, and Hero themes stay legible everywhere.
+- **Readability bump (`Components.kt`, `HomeScreen.kt`):** raised `10.sp` macro/micro chip labels to `11.sp` and `½×`/`1½×` buttons to `12.sp`.
+- **Fixed iPhone PWA frosted cards (`pwa/index.html`, `chalkbites-pwa-v13`):** replaced undefined `--panel` variable in meal/drink cards with `--tab`, aligned `--mute`/`--card` alphas with Android, and made the rebalance banner tint theme-aware.
+- Bumped `versionCode = 28`, `versionName = "1.6.1"`.
+
 
 
 

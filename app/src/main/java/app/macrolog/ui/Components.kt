@@ -140,8 +140,8 @@ fun MacroPill(
             .padding(horizontal = 9.dp, vertical = 8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
-            Text("$pct%", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
+            Text(label.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color)
+            Text("$pct%", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color)
         }
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.Bottom) {
@@ -238,7 +238,7 @@ fun HeroSummaryCard(
     )
     val rawPct = if (goalKcal > 0) ((eatenKcal / goalKcal) * 100.0).roundToInt() else 0
     val accent = when {
-        left < 0 -> DangerColor
+        left < 0 -> p.danger
         training -> p.carbs
         else -> p.protein
     }
@@ -276,7 +276,7 @@ fun HeroSummaryCard(
                         fontSize = 38.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = ChalkTitleFont,
-                        color = if (left >= 0) p.ink else DangerColor,
+                        color = if (left >= 0) p.ink else p.danger,
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(

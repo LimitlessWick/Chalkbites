@@ -107,7 +107,7 @@ fun GoalCalculatorDialog(
                 Slider(
                     value = proteinPerLb.toFloat(), onValueChange = { proteinPerLb = (it * 20).roundToInt() / 20.0 },
                     valueRange = 0.6f..1.2f, steps = 11,
-                    colors = SliderDefaults.colors(thumbColor = p.ink, activeTrackColor = ProteinColor, inactiveTrackColor = p.soft),
+                    colors = SliderDefaults.colors(thumbColor = p.ink, activeTrackColor = p.protein, inactiveTrackColor = p.soft),
                 )
                 Text("0.7–1.0 suits most people who lift.", fontSize = 13.sp, color = p.mute)
 
@@ -119,7 +119,7 @@ fun GoalCalculatorDialog(
                         Text("Maintenance: about ${"%,d".format(result.maintenance)} kcal a day", color = p.ink)
                         ResultRow("Rest day", result.rest)
                         ResultRow("Training day", result.training)
-                        if (result.clamped) Text("Calories are kept at 1,200 or more. For a bigger deficit, talk to a doctor or dietitian.", fontSize = 13.sp, color = FatColor)
+                        if (result.clamped) Text("Calories are kept at 1,200 or more. For a bigger deficit, talk to a doctor or dietitian.", fontSize = 13.sp, color = p.fat)
                     }
                 } else {
                     Text("Fill in age, weight and height to see your goals.", fontSize = 14.sp, color = p.mute)

@@ -143,9 +143,9 @@ fun OnboardingScreen(vm: MacroViewModel, onDone: () -> Unit) {
                                 status,
                                 fontSize = 13.sp,
                                 color = when (vm.geminiTestOk) {
-                                    true -> Color(0xFF8BC497)
-                                    false -> FatColor
-                                    null -> CarbsColor
+                                    true -> p.ok
+                                    false -> p.fat
+                                    null -> p.carbs
                                 },
                                 maxLines = 2,
                             )
@@ -165,9 +165,9 @@ fun OnboardingScreen(vm: MacroViewModel, onDone: () -> Unit) {
                         Text(if (calculated) "Your goals" else "Or set them yourself", color = p.ink, fontSize = 18.sp)
                         Spacer(Modifier.height(4.dp))
                         GoalField("Calories (kcal)", draft.kcal.toString()) { v -> draft = draft.copy(kcal = v.toIntOrNull() ?: 0) }
-                        GoalField("Protein (g)", draft.protein.toString(), ProteinColor) { v -> draft = draft.copy(protein = v.toIntOrNull() ?: 0) }
-                        GoalField("Carbs (g)", draft.carbs.toString(), CarbsColor) { v -> draft = draft.copy(carbs = v.toIntOrNull() ?: 0) }
-                        GoalField("Fat (g)", draft.fat.toString(), FatColor) { v -> draft = draft.copy(fat = v.toIntOrNull() ?: 0) }
+                        GoalField("Protein (g)", draft.protein.toString(), p.protein) { v -> draft = draft.copy(protein = v.toIntOrNull() ?: 0) }
+                        GoalField("Carbs (g)", draft.carbs.toString(), p.carbs) { v -> draft = draft.copy(carbs = v.toIntOrNull() ?: 0) }
+                        GoalField("Fat (g)", draft.fat.toString(), p.fat) { v -> draft = draft.copy(fat = v.toIntOrNull() ?: 0) }
                         Muted("Those are rest-day goals. Training days: ${"%,d".format(draft.trainKcal)} kcal · ${draft.trainProtein}P · ${draft.trainCarbs}C · ${draft.trainFat}F (change in Settings).")
                     }
                 }
